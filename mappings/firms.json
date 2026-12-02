@@ -1,0 +1,47 @@
+{
+  "_comment": [
+    "One entry per GHL sub-account. Credentials are NOT stored here: each firm reads",
+    "GHL_<env_prefix>_API_KEY and GHL_<env_prefix>_LOCATION_ID from the environment (.env locally,",
+    "Vercel project settings in production). A firm with missing credentials is skipped and shown",
+    "as 'not configured' on the dashboard instead of breaking the page.",
+    "case_tag: which contacts count as cases (DTL/ZenXOS/CW = 'application submitted via api',",
+    "Zentory = 'form submitted'). Override per environment with GHL_<env_prefix>_CASE_TAG.",
+    "field_overrides: per-firm GHL field names that differ from columns.json defaults (from Mapping.xlsx)."
+  ],
+  "firms": [
+    {
+      "key": "dtl",
+      "label": "DTL",
+      "env_prefix": "DTL",
+      "case_tag": "application submitted via api",
+      "field_overrides": {
+        "client_status": ["Client Status - GHL"],
+        "referral_source": ["Referral Source - Converted"],
+        "liability": ["Liability_notes"]
+      }
+    },
+    {
+      "key": "zentory",
+      "label": "Zentory",
+      "env_prefix": "ZENTORY",
+      "case_tag": "form submitted",
+      "field_overrides": {}
+    },
+    {
+      "key": "zenxos",
+      "label": "ZenXOS",
+      "env_prefix": "ZENXOS",
+      "case_tag": "application submitted via api",
+      "field_overrides": {}
+    },
+    {
+      "key": "cw",
+      "label": "CW",
+      "env_prefix": "CW",
+      "case_tag": "application submitted via api",
+      "field_overrides": {
+        "referral_source": ["Referral Source - Converted"]
+      }
+    }
+  ]
+}

@@ -1,0 +1,124 @@
+{
+  "_comment": [
+    "Dashboard layout, taken from Mapping.xlsx. Sections become the table tabs; columns keep the sheet's order.",
+    "type: text | longtext | category | date | money | number | pipeline",
+    "source.kind:",
+    "  firm          -> the sub-account the case came from",
+    "  contact_name  -> GHL contact first + last name",
+    "  owner         -> GHL contact owner (assigned user), shown as 'Intake'",
+    "  field         -> GHL custom field; 'fields' lists the GHL field names to look for (first match wins).",
+    "                   Matching ignores letter case and spaces. Per-firm names live in firms.json field_overrides.",
+    "  pipeline      -> the contact's stage(s) in pipelines whose name matches 'pipeline' (regex);",
+    "                   optional 'stage' regex keeps only matching stage names (Hospital vs EMS share one pipeline).",
+    "  none          -> in the sheet but no GHL field mapped yet (shown as 'not mapped').",
+    "filter: multi (pick values) | range (date from/to) | presence (has a value / blank) | null",
+    "max: (number columns) values above it are treated as typos and counted in Data Quality.",
+    "date_groups: one date filter over several date columns — a case matches when ANY of them is in",
+    "  the range (e.g. settled this month by the main settlement OR by UM).",
+    "pinned: stays visible on every tab so each row is identifiable."
+  ],
+  "date_groups": [
+    {"key": "any_settlement_date", "label": "Settlement or UM Date", "section": "settlement",
+     "columns": ["settlement_date", "um_settlement_date"]}
+  ],
+  "sections": [
+    {
+      "key": "general",
+      "label": "General",
+      "columns": [
+        {"key": "firm", "label": "Firm", "type": "category", "filter": "multi", "pinned": true, "source": {"kind": "firm"}},
+        {"key": "client_name", "label": "Client Name", "type": "text", "filter": null, "pinned": true, "source": {"kind": "contact_name"}},
+        {"key": "matter_number", "label": "Matter #", "type": "text", "filter": null, "pinned": true, "source": {"kind": "field", "fields": ["Case Number CRM"]}},
+        {"key": "state", "label": "State", "type": "category", "filter": "multi", "source": {"kind": "field", "fields": ["State Dropdown (Accident)"]}},
+        {"key": "case_received_date", "label": "Case Received Date", "type": "date", "filter": "range", "source": {"kind": "field", "fields": ["Case Received Date"]}},
+        {"key": "accident_date", "label": "Accident Date", "type": "date", "filter": "range", "source": {"kind": "field", "fields": ["Accident Date"]}},
+        {"key": "status", "label": "Status", "type": "category", "filter": "multi", "source": {"kind": "field", "fields": ["Status (Open/Closed/Pending)"]}},
+        {"key": "client_status", "label": "Client / File Status", "type": "category", "filter": "multi", "source": {"kind": "field", "fields": ["Client Status"]}},
+        {"key": "referral_source", "label": "Referral Source", "type": "category", "filter": "multi", "source": {"kind": "field", "fields": ["Referral Source"]}}
+      ]
+    },
+    {
+      "key": "responsables",
+      "label": "Responsables",
+      "columns": [
+        {"key": "intake", "label": "Intake", "type": "category", "filter": "multi", "source": {"kind": "owner"}},
+        {"key": "case_manager", "label": "Case Manager", "type": "category", "filter": "multi", "source": {"kind": "field", "fields": ["Case Manager"]}},
+        {"key": "attorney", "label": "Attorney", "type": "category", "filter": "multi", "source": {"kind": "field", "fields": ["Attorney"]}}
+      ]
+    },
+    {
+      "key": "limits_liability",
+      "label": "Limits / Liability",
+      "columns": [
+        {"key": "bi_claim", "label": "BI Claim", "type": "text", "filter": "presence", "source": {"kind": "field", "fields": ["BI Claim No.", "BI Cliam No."]}},
+        {"key": "bi_limit", "label": "BI Limit", "type": "category", "filter": "multi", "source": {"kind": "field", "fields": ["limit_notes"]}},
+        {"key": "liability", "label": "Liability", "type": "category", "filter": "multi", "source": {"kind": "field", "fields": ["Liability Acceptance"]}},
+        {"key": "um_coverage", "label": "UM Coverage", "type": "category", "filter": "multi", "source": {"kind": "field", "fields": ["UM Coverage"]}},
+        {"key": "um_limit", "label": "UM Limit", "type": "text", "filter": "presence", "source": {"kind": "field", "fields": ["UM Amount"]}}
+      ]
+    },
+    {
+      "key": "treatment",
+      "label": "Treatment",
+      "columns": [
+        {"key": "hospital", "label": "Hospital", "type": "category", "filter": "multi", "source": {"kind": "field", "fields": ["Hospital"]}},
+        {"key": "ems", "label": "EMS", "type": "category", "filter": "multi", "source": {"kind": "field", "fields": ["EMS / Rescue"]}},
+        {"key": "iv_scheduled", "label": "Initial Visit Scheduled?", "type": "category", "filter": "multi", "source": {"kind": "field", "fields": ["Initial Visit Scheduled?"]}},
+        {"key": "iv_date", "label": "Initial Visit Date", "type": "date", "filter": "range", "source": {"kind": "field", "fields": ["Initial Visit Date"]}},
+        {"key": "iv_completed", "label": "Initial Visit Completed?", "type": "category", "filter": "multi", "source": {"kind": "field", "fields": ["Initial Visit Complete"]}},
+        {"key": "total_visits", "label": "Total Visits", "type": "number", "filter": "presence", "max": 500, "source": {"kind": "field", "fields": ["Total Visit"]}},
+        {"key": "last_visit", "label": "Last Visit", "type": "date", "filter": "range", "source": {"kind": "field", "fields": ["Last Visit"]}},
+        {"key": "treatment_notes", "label": "Treatment Notes", "type": "longtext", "filter": "presence", "source": {"kind": "field", "fields": ["Backend Treatment Summary Notes"]}}
+      ]
+    },
+    {
+      "key": "credit",
+      "label": "Credit",
+      "columns": [
+        {"key": "case_status_2", "label": "Case Status 2", "type": "category", "filter": "multi", "source": {"kind": "field", "fields": ["Case Status 2"]}},
+        {"key": "case_status_1", "label": "Reason (Case Status 1)", "type": "category", "filter": "multi", "source": {"kind": "field", "fields": ["Case Status 1"]}},
+        {"key": "credit_request_date", "label": "Credit Date Requested", "type": "date", "filter": "range", "source": {"kind": "field", "fields": ["Credit Request Date"]}},
+        {"key": "credit_reason", "label": "Credit Reason", "type": "longtext", "filter": "presence", "source": {"kind": "field", "fields": ["Reason of Discharge 2"]}},
+        {"key": "credit_notify_via", "label": "Notify Via", "type": "category", "filter": "multi", "source": {"kind": "field", "fields": ["Credit Notify Via"]}},
+        {"key": "credit_requested_by", "label": "Requested By", "type": "category", "filter": "multi", "source": {"kind": "field", "fields": ["Credit Requested By"]}},
+        {"key": "credit_due_date", "label": "Due Date", "type": "date", "filter": null, "source": {"kind": "none"}},
+        {"key": "credit_status", "label": "Credit Status", "type": "category", "filter": "multi", "source": {"kind": "field", "fields": ["Credit Status"]}},
+        {"key": "source_credit_date", "label": "Source Confirmed Credit Date", "type": "date", "filter": "range", "source": {"kind": "field", "fields": ["Source Confirmed Credit Date"]}},
+        {"key": "source_credit_amount", "label": "Source Confirmed Credit Amount", "type": "money", "filter": "presence", "source": {"kind": "field", "fields": ["Source Confirmed Credit Amount"]}}
+      ]
+    },
+    {
+      "key": "pipelines",
+      "label": "Pipelines",
+      "columns": [
+        {"key": "ppl_welcome_call", "label": "Welcome Call", "type": "pipeline", "filter": "multi", "source": {"kind": "pipeline", "pipeline": "^2\\)\\s*Welcome Call"}},
+        {"key": "ppl_police_report", "label": "Police Report", "type": "pipeline", "filter": "multi", "source": {"kind": "pipeline", "pipeline": "^B1\\)\\s*Police Report"}},
+        {"key": "ppl_pip_claim", "label": "PIP Claim", "type": "pipeline", "filter": "multi", "source": {"kind": "pipeline", "pipeline": "^(3\\.1\\.1|3)\\)\\s*PIP Pipeline"}},
+        {"key": "ppl_pip_dec", "label": "PIP Dec", "type": "pipeline", "filter": "multi", "source": {"kind": "pipeline", "pipeline": "^3\\.2\\.1\\)\\s*PIP Limit"}},
+        {"key": "ppl_um_claim", "label": "UM Claim", "type": "pipeline", "filter": "multi", "source": {"kind": "pipeline", "pipeline": "^(3\\.1\\.2\\)\\s*UM/Med-Pay Pipeline|3\\.2\\)\\s*UM/Med-Pay\\s*$)"}},
+        {"key": "ppl_um_dec", "label": "UM Dec", "type": "pipeline", "filter": "multi", "source": {"kind": "pipeline", "pipeline": "^3\\.2\\.2\\)\\s*UM/Med-Pay Limit"}},
+        {"key": "ppl_bi_claim", "label": "BI Claim", "type": "pipeline", "filter": "multi", "source": {"kind": "pipeline", "pipeline": "^(3\\.1\\.3|3\\.5)\\)\\s*BI Pipeline"}},
+        {"key": "ppl_bi_limit", "label": "BI Limit", "type": "pipeline", "filter": "multi", "source": {"kind": "pipeline", "pipeline": "^3\\.2\\.3\\)\\s*BI Limit"}},
+        {"key": "ppl_hospital", "label": "Hospital", "type": "pipeline", "filter": "multi", "source": {"kind": "pipeline", "pipeline": "B3\\)\\s*Hospital/EMS", "stage": "^Hospital"}},
+        {"key": "ppl_ems", "label": "EMS", "type": "pipeline", "filter": "multi", "source": {"kind": "pipeline", "pipeline": "B3\\)\\s*Hospital/EMS", "stage": "^EMS"}},
+        {"key": "ppl_initial_visit", "label": "Initial Visit", "type": "pipeline", "filter": "multi", "source": {"kind": "pipeline", "pipeline": "4\\.1a?\\)\\s*(Initial Visit|LOPs?\\b)"}},
+        {"key": "ppl_treatment", "label": "Treatment", "type": "pipeline", "filter": "multi", "source": {"kind": "pipeline", "pipeline": "^Treatment Follow-?up"}},
+        {"key": "ppl_subrogation", "label": "Subrogation", "type": "pipeline", "filter": "multi", "source": {"kind": "pipeline", "pipeline": "^Subrogation"}},
+        {"key": "ppl_client_rideshare", "label": "Client Rideshare", "type": "pipeline", "filter": "multi", "source": {"kind": "pipeline", "pipeline": "^B4\\.5\\)\\s*Client Rideshare"}},
+        {"key": "ppl_defendant_rideshare", "label": "Defendant Rideshare", "type": "pipeline", "filter": "multi", "source": {"kind": "pipeline", "pipeline": "^B4\\)\\s*Defendant Rideshare"}},
+        {"key": "ppl_escalation", "label": "Escalation", "type": "pipeline", "filter": "multi", "source": {"kind": "pipeline", "pipeline": "^Escalations?\\s+Pipeline"}}
+      ]
+    },
+    {
+      "key": "settlement",
+      "label": "Settlement / Tender",
+      "columns": [
+        {"key": "settlement_amount", "label": "Settlement Amount", "type": "money", "filter": "presence", "source": {"kind": "field", "fields": ["Actual Settlement"]}},
+        {"key": "settlement_date", "label": "Settlement Date", "type": "date", "filter": "range", "source": {"kind": "field", "fields": ["Settlement/Tendered Date (Billing)"]}},
+        {"key": "um_settlement_amount", "label": "UM Amount", "type": "money", "filter": "presence", "source": {"kind": "field", "fields": ["UM Settlement Amount"]}},
+        {"key": "um_settlement_date", "label": "UM Date", "type": "date", "filter": "range", "source": {"kind": "field", "fields": ["UM Settlement Date"]}},
+        {"key": "total_settlement_amount", "label": "Total Amount", "type": "money", "filter": "presence", "source": {"kind": "field", "fields": ["Total Settlement Amount"]}}
+      ]
+    }
+  ]
+}

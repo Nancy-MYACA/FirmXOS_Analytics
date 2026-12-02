@@ -1,0 +1,17 @@
+{# Summary strip. Every number reflects the active filters; click a number to drill in.
+   Rendered by static/js/dashboard/summary.js. #}
+<section class="summary" id="summary" aria-label="Summary" hidden>
+  <div class="kpi-grid" id="kpiCards"></div>
+
+  <div class="money-grid" id="moneyCards"></div>
+
+  <details class="panel" open>
+    <summary class="panel__title">Breakdowns <span class="panel__hint">click a bar to filter</span></summary>
+    <div class="breakdown-grid" id="breakdowns"></div>
+  </details>
+
+  <details class="panel" id="qualityPanel">
+    <summary class="panel__title">Data Quality <span class="panel__hint" id="qualityHint"></span></summary>
+    <div class="quality-list" id="qualityList"></div>
+  </details>
+</section>

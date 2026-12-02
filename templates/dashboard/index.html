@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}Cases Overview — {{ app_name }}{% endblock %}
+{% block page_title %}Cases Overview{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+{% endblock %}
+
+{% block topbar_actions %}
+<span class="updating-pill" id="updatingPill" role="status" hidden><span class="spinner spinner--sm" aria-hidden="true"></span>Updating results…</span>
+<span class="freshness" id="freshness" aria-live="polite">Loading…</span>
+<button type="button" class="btn-secondary btn--sm" id="refreshBtn" title="Read GHL again now">
+  <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+  Refresh
+</button>
+{% endblock %}
+
+{% block content %}
+<div class="dash" id="dashboard">
+  <div class="firm-banners" id="firmBanners"></div>
+
+  {% include "dashboard/_filters.html" %}
+
+  <div class="loading-panel" id="loadingPanel" hidden>
+    <div class="spinner" aria-hidden="true"></div>
+    <div>
+      <strong>Reading cases from GHL…</strong>
+      <p class="text-muted">The first load reads every firm and can take up to a minute. After that it is instant until the next refresh.</p>
+    </div>
+  </div>
+  <div class="error-panel" id="errorPanel" hidden role="alert"></div>
+
+  {% include "dashboard/_summary.html" %}
+  {% include "dashboard/_table.html" %}
+</div>
+
+{% include "dashboard/_drawer.html" %}
+{% endblock %}
+
+{% block extra_js %}
+<script type="module" src="{{ url_for('static', filename='js/dashboard/main.js') }}"></script>
+{% endblock %}

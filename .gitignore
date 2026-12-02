@@ -1,0 +1,25 @@
+# Virtual environment
+.venv/
+venv/
+env/
+
+# Environment variables — never commit these (they hold the GHL API keys)
+.env
+.env.*
+!.env.example
+
+# Python cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Vercel
+.vercel/
+
+# Exports downloaded while testing
+FirmXOS_Client_List_*.csv
+FirmXOS_Client_List_*.xlsx
+
+# OS
+.DS_Store
+Thumbs.db

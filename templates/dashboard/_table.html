@@ -1,0 +1,31 @@
+{# Client list. Tabs follow the sections of Mapping.xlsx; Firm, Client Name and Matter #
+   stay pinned on every tab. Rows/headers are rendered by static/js/dashboard/table.js. #}
+<section class="card client-list" id="clientList" aria-label="Client list" hidden>
+  <div class="tabs" role="tablist" id="sectionTabs">
+    <button type="button" role="tab" class="tab" data-section="all" aria-selected="false">All fields</button>
+    {% for section in sections %}
+    <button type="button" role="tab" class="tab{% if loop.first %} tab--active{% endif %}" data-section="{{ section.key }}"
+            aria-selected="{{ 'true' if loop.first else 'false' }}">{{ section.label }}</button>
+    {% endfor %}
+  </div>
+
+  <div class="results-bar">
+    <span class="results-count" id="resultsCount"></span>
+    <div class="results-bar__actions">
+      <label class="filter-label" for="pageSize">Rows</label>
+      <select id="pageSize" class="filter-select filter-select--sm"></select>
+      <div class="export-group" id="exportGroup">
+        <span class="export-label">Export client list:</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="table-wrapper" id="tableWrapper">
+    <table class="case-table" id="caseTable">
+      <thead id="caseHead"></thead>
+      <tbody id="caseBody"></tbody>
+    </table>
+  </div>
+
+  <nav class="pagination" id="pagination" aria-label="Pages"></nav>
+</section>

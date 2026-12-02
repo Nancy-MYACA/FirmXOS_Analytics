@@ -1,0 +1,146 @@
+# FirmXOS Case Dashboard
+
+One organised, **read-only** view of every case across the GHL sub-accounts
+(DTL, Zentory, ZenXOS, CW), laid out like `Mapping.xlsx`:
+
+* **Summary strip**: total cases, Status (Open / Pending / Closed), Good / Bad / Pending,
+  Credit Status, Initial Visit Completed, Client / File Status groups, and settlement
+  money totals. Every number is clickable and filters the page to exactly those cases.
+* **Breakdowns**: bar lists by Client Status, Firm, Case Manager, Intake, Attorney, State,
+  Referral Source, Case Status 1, Liability and BI Limit. Click a bar to filter.
+* **Data Quality**: missing Client Status, Status, Case Status 2, CM, Intake and so on,
+  plus dates and visit counts that were typed wrong in GHL. Click one to see those cases.
+* **Filters**: Firm, Intake, Case Manager, State, Status, Case Status 2, Client Status and
+  Case Received Date sit up top. **More filters** holds every other field, grouped by
+  section. Every list has a `(Blank)` option for finding cases with nothing filled in.
+  Filters show up in the URL, so you can bookmark a filtered view or send it to someone.
+* **Settlement or UM Date** filter (top row): shows a case when *either* its Settlement
+  Date *or* its UM Date falls in the range, and every date range has quick picks (This
+  month, Last month, Last 30 days, This year). While it's on, a card shows how many cases
+  matched by Settlement only, UM only, or Both. The money cards then count each amount by
+  its own date, so a case whose UM settled this month doesn't add its earlier main
+  settlement to this month's total. Click a money card to see exactly the cases it counted.
+* **Client list**: has one tab per sheet section (General, Responsables, Limits / Liability,
+  Treatment, Credit, Pipelines, Settlement / Tender) plus an **All fields** tab. Firm,
+  Client Name and Matter # stay visible on every tab. Click a client name to see all of
+  that case's fields, with a link to open the contact in GHL.
+* **Export**: CSV or Excel of the filtered list. It always includes **every field**
+  (all sections), plus the GHL contact id and link.
+
+## Run it on your computer
+
+1. Double-click **`Run Case Dashboard.bat`**.
+   * The first time, it creates the `venv` folder and installs the requirements.
+   * It then opens http://127.0.0.1:5050 in your browser.
+2. Sign in with your normal FirmXOS account (the same one you use for the other tools).
+3. The first page load reads every firm from GHL, which takes about 20 seconds (longer when GHL is
+   slow). After that the page never waits for GHL. Every 15 minutes the data is re-read in the
+   background while you keep working, the top bar says "updating in background…", and the new
+   numbers appear by themselves. Press **Refresh** to read GHL right now.
+4. Filter dropdowns apply when you close them (**Apply** / **Done**, Enter, or click outside),
+   so ticking several values runs one update. Date filters and the search box apply right away.
+
+`.env` holds the GHL keys, so never share it and never commit it. A ready-to-use `.env`
+was created from the account files in `FirmXos Data Tracking/accounts/`.
+`.env.example` lists every setting with an explanation.
+
+## Read-only guarantee
+
+The dashboard **cannot change anything in GHL**. The GHL client in
+`models/ghl/client.py` only has `get()` and `search()`. Any other request (create, update,
+delete, tag, move) is blocked before it leaves the app. `tests/test_read_only.py` checks this.
+
+## Deploy on Vercel
+
+Vercel hosts the app on the web. Each project there has a settings page where you
+store secret values (like a lockbox), and the app reads them instead of `.env`.
+
+1. Push this folder to its own GitHub repo. Run `git status` first and confirm `.env`
+   is **not** listed.
+2. In Vercel, choose **New Project**, then import the repo. Vercel finds the Flask `app` in `app.py`
+   automatically, so no extra setup file is needed.
+3. Under **Settings → Environment Variables**, add the same names as `.env.example`:
+   `SECRET_KEY` (a new random value), the eight `GHL_*` keys and locations,
+   `DATABASE_URL` (use the Supabase *Transaction Pooler* URL, port 6543),
+   `SSO_SHARED_SECRET`, `FIRMXOS_PORTAL_URL`. **Do not** set `FLASK_ENV` or `LOCAL_DEV_NO_AUTH`.
+4. Connect it to the FirmXOS Portal. It sits behind the **FirmXOS Analytics** card
+   (`analytics_tool`, already in FirmXOS_Auth's `APP_CHOICES`), so whoever has access to that
+   card gets in here. In **FirmXOS_Auth's** Vercel project, set `ANALYTICS_TOOL_URL` to this
+   app's Vercel address, make sure `SSO_SHARED_SECRET` is the same value in both projects, then
+   redeploy FirmXOS_Auth. The card changes from "Not connected yet" to "Launch →".
+
+On Vercel, each server instance keeps its own copy of the data for 15 minutes. A "cold"
+instance needs about 20 seconds for its first load.
+
+## Changing what the dashboard shows (no code)
+
+| To change… | Edit |
+|---|---|
+| Columns, sections, which GHL field feeds a column, filters | `mappings/columns.json` |
+| A firm's credentials prefix, case tag, or a field name that differs per firm | `mappings/firms.json` |
+| Summary cards, breakdowns, data-quality checks | `mappings/summary.json` |
+
+Field names match GHL ignoring capitals and spaces. For example, the sheet's
+"Status (Open/Closed/Pending)" finds GHL's "Status (Open / Closed / Pending)".
+
+## How it's built (MVC monolith)
+
+```
+app.py                 Flask app factory + module-level `app` for Vercel
+config.py              settings from environment
+models/                domain objects and data access
+  ghl/client.py        read-only GHL HTTP client (retries 429/5xx)
+  ghl/repository.py    custom fields, users, pipelines, case contacts for one location
+  case.py, column.py, firm.py, user.py, base.py
+services/              business logic, one job per class
+  firm_context.py      resolves the sheet's field names to each firm's GHL field ids
+  case_mapper.py       GHL contact -> typed Case
+  value_parsers.py     dates / money / text cleanup + data-quality flags
+  case_source.py       loads one firm (fail soft: one firm down doesn't block others)
+  case_service.py      parallel load of all firms, 15-minute cache, name canonicalisation
+  filter_service.py    query-string filters (shared by table, summary and export)
+  summary_service.py   KPI strip, breakdowns, data quality
+  table_service.py     sorting + pagination
+  export_service.py    CSV / Excel exporters (formula-injection safe)
+  presenter.py         how values are displayed
+  container.py         wires everything together (dependency injection)
+controllers/           HTTP only: dashboard page, /api/*, /export/*, /auth/*
+templates/             Jinja views (base, login, dashboard partials)
+static/css, static/js  separate CSS and ES-module JS files (no inline scripts or styles;
+                       the Content-Security-Policy blocks them)
+tests/                 offline tests (no GHL calls)
+```
+
+The SOLID principles show up like this:
+* **Single responsibility**: every class above does one job.
+* **Open/closed**: new columns, filters and summary cards come from JSON, and a new
+  export format is one new class.
+* **Liskov substitution**: tests swap in a fake GHL repository with the same interface.
+* **Interface segregation**: `CaseSource` and `Exporter` are small protocols.
+* **Dependency inversion**: services receive their collaborators through `services/container.py`.
+
+## Data notes (from profiling the live GHL data, 30 Nov 2026)
+
+* Cases = contacts tagged `application submitted via api` (DTL, ZenXOS, CW) or
+  `form submitted` (Zentory). That came to 3,415 / 2,789 / 88 / 84 = 6,376 cases.
+* **Case Status 2 (Good/Bad/Pending) and Case Status 1 exist only in DTL.** The summary
+  says so, and the blank counts in Data Quality only include DTL.
+* **Status (Open / Closed / Pending)** is filled for 2,058 DTL cases. For Zentory, ZenXOS
+  and CW the field exists but is empty. Zentory's "Matter Status" field does have values,
+  so if you want to use it as a fallback, add `"Matter Status"` after the Status name in
+  `columns.json`.
+* **Credit Due Date** has no GHL field in the sheet, so it shows as "not mapped".
+* Zentory, ZenXOS and CW have one generic "B4) Rideshare Backend Pipeline". It isn't split
+  into client and defendant, so it isn't mapped to either rideshare column.
+* Typos are flagged, not guessed. Examples: an accident date in year 0026, Initial Visit
+  dates like 0007-11-25, a phone number typed into Total Visit, and "Last Visit" values
+  with no year. You can find them under **Data Quality**.
+* Spelling and capitalisation variants are merged into one value, so
+  "JOSHUA RASCO" and "Joshua Rasco" count as one case manager.
+
+## Tests
+
+```
+venv\Scripts\python -m pip install -r requirements-dev.txt
+venv\Scripts\python -m pytest -q
+```

@@ -1,0 +1,52 @@
+{
+  "_comment": [
+    "What the summary strip at the top of the dashboard shows. Every number is computed on the",
+    "currently filtered cases, so filters and summary always agree. Column keys come from columns.json.",
+    "distribution_cards: count of each value ('order' first, then the rest by count, then blanks).",
+    "  tones: colour hint per value (good | bad | warn | info).",
+    "  wide: card spans two columns and scrolls (for long lists such as Client / File Status).",
+    "  blank_tone: colour of the (Blank) row (default muted).",
+    "money_cards: sum / count / average / median of money columns. 'date' ties an amount to its own",
+    "  date: while that date (or a date group containing it) is filtered, only amounts whose own date is",
+    "  in the range are added — so 'settled this month' never includes a settlement from another month.",
+    "  'parts' (Total Amount): GHL's Total field has no date, so while any part's date is filtered the",
+    "  card instead adds up only the parts whose own date is in range (in-range settlement + in-range UM).",
+    "When a date group filter is active, a split card shows how many cases matched by each date.",
+    "breakdowns: top-N bar lists; clicking a bar filters the dashboard to that value.",
+    "blank_checks: Data Quality counts of cases with no value. Firms whose GHL has no such field",
+    "  are excluded automatically (e.g. Case Status 2 only exists in DTL)."
+  ],
+  "distribution_cards": [
+    {"column": "client_status", "title": "Client / File Status", "wide": true, "blank_tone": "bad"},
+    {"column": "status", "title": "Status", "order": ["Open", "Pending", "Closed"],
+     "tones": {"Open": "info", "Pending": "warn", "Closed": "muted"}},
+    {"column": "case_status_2", "title": "Good / Bad / Pending", "order": ["Good", "Bad", "Pending"],
+     "tones": {"Good": "good", "Bad": "bad", "Pending": "warn"}},
+    {"column": "credit_status", "title": "Credit Status", "order": ["Requested", "Pending", "Approved", "Denied", "Requalified"],
+     "tones": {"Approved": "good", "Denied": "bad", "Pending": "warn", "Requested": "info", "Requalified": "info"},
+     "hide_blank": true},
+    {"column": "iv_completed", "title": "Initial Visit Completed", "order": ["Yes", "No"],
+     "tones": {"Yes": "good", "No": "bad"}}
+  ],
+  "money_cards": [
+    {"column": "settlement_amount", "date": "settlement_date"},
+    {"column": "um_settlement_amount", "date": "um_settlement_date"},
+    {"column": "total_settlement_amount",
+     "parts": [{"column": "settlement_amount", "date": "settlement_date"},
+               {"column": "um_settlement_amount", "date": "um_settlement_date"}]},
+    {"column": "source_credit_amount", "date": "source_credit_date"}
+  ],
+  "breakdowns": [
+    {"column": "client_status", "top": 15},
+    {"column": "firm", "top": 10},
+    {"column": "case_manager", "top": 15},
+    {"column": "intake", "top": 15},
+    {"column": "attorney", "top": 10},
+    {"column": "state", "top": 12},
+    {"column": "referral_source", "top": 15},
+    {"column": "case_status_1", "top": 12},
+    {"column": "liability", "top": 10},
+    {"column": "bi_limit", "top": 10}
+  ],
+  "blank_checks": ["client_status", "status", "case_status_2", "case_manager", "intake", "attorney", "state", "case_received_date"]
+}
