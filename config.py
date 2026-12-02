@@ -74,6 +74,10 @@ class Config:
     GHL_TIMEOUT_SECONDS: int = _env_int("GHL_TIMEOUT_SECONDS", 60)
     GHL_MAX_RETRY_SECONDS: int = _env_int("GHL_MAX_RETRY_SECONDS", 90)
 
+    # ── Clio (read-only, for firms with no GHL sub-account) ─────────────────
+    CLIO_API_URL: str = os.environ.get("CLIO_API_URL", "https://app.clio.com/api/v4").rstrip("/")
+    CLIO_APP_URL: str = os.environ.get("CLIO_APP_URL", "https://app.clio.com").rstrip("/")
+
     # How long a loaded snapshot is reused before GHL is read again.
     CACHE_TTL_SECONDS: int = _env_int("CACHE_TTL_SECONDS", 900)
 

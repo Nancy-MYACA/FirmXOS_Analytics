@@ -32,20 +32,26 @@ def format_value(column: ColumnDef, value: Any) -> str:
     return str(value)
 
 
+SOURCE_LABELS = {"ghl": "GHL", "clio": "Clio"}
+
+
 class CasePresenter:
-    def __init__(self, catalog: ColumnCatalog, ghl_app_url: str):
+    def __init__(self, catalog: ColumnCatalog, ghl_app_url: str, clio_app_url: str = "https://app.clio.com"):
         self._catalog = catalog
         self._ghl_app_url = ghl_app_url.rstrip("/")
+        self._clio_app_url = clio_app_url.rstrip("/")
 
-    def ghl_url(self, case: Case) -> str:
-        """Link to the contact in GHL (opens GHL; the dashboard itself never writes)."""
+    def record_url(self, case: Case) -> str:
+        """Link to the record in the system it came from (opens there; the dashboard never writes)."""
+        if case.source == "clio":
+            return f"{self._clio_app_url}/nc/#/matters/{case.id}"
         return f"{self._ghl_app_url}/v2/location/{case.location_id}/contacts/detail/{case.id}"
 
     def row(self, case: Case) -> dict:
         return {
             "id": case.id,
             "firm": case.firm_key,
-            "url": self.ghl_url(case),
+            "url": self.record_url(case),
             "cells": {c.key: format_value(c, case.values.get(c.key)) for c in self._catalog.columns},
         }
 
@@ -66,7 +72,8 @@ class CasePresenter:
             "id": case.id,
             "firm": case.firm_key,
             "firm_label": case.firm_label,
-            "url": self.ghl_url(case),
+            "url": self.record_url(case),
+            "source_label": SOURCE_LABELS.get(case.source, case.source),
             "issues": sorted(case.issues),
             "sections": sections,
         }

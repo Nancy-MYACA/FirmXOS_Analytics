@@ -1,12 +1,18 @@
 {
   "_comment": [
-    "One entry per GHL sub-account. Credentials are NOT stored here: each firm reads",
-    "GHL_<env_prefix>_API_KEY and GHL_<env_prefix>_LOCATION_ID from the environment (.env locally,",
-    "Vercel project settings in production). A firm with missing credentials is skipped and shown",
-    "as 'not configured' on the dashboard instead of breaking the page.",
-    "case_tag: which contacts count as cases (DTL/ZenXOS/CW = 'application submitted via api',",
-    "Zentory = 'form submitted'). Override per environment with GHL_<env_prefix>_CASE_TAG.",
-    "field_overrides: per-firm GHL field names that differ from columns.json defaults (from Mapping.xlsx)."
+    "One entry per data source. Credentials are NOT stored here — only the NAME of the environment",
+    "variable that holds them (.env locally, Vercel project settings in production). A firm with a",
+    "missing credential is skipped and shown as 'not configured' instead of breaking the page.",
+    "GHL firms (source 'ghl', the default): read GHL_<env_prefix>_API_KEY and GHL_<env_prefix>_LOCATION_ID.",
+    "  case_tag: which contacts count as cases (DTL/ZenXOS/CW = 'application submitted via api',",
+    "  Zentory = 'form submitted'). Override per environment with GHL_<env_prefix>_CASE_TAG.",
+    "  field_overrides: per-firm GHL field names that differ from columns.json defaults (from Mapping.xlsx).",
+    "Clio firms (source 'clio'): read the token-broker link from the variable named in credential_env.",
+    "  clio_fields: column key -> where it comes from in Clio (from Mapping.xlsx, 'Legacy Zentory' row):",
+    "    standard = built-in matter attribute (display_number, client.name, open_date, status, ...)",
+    "    custom   = custom field name(s) to try, first one present wins (case/spaces ignored)",
+    "    normalize 'us_state' = turn free text like 'Houston, Texas' into 'TX'.",
+    "  Columns not listed here (incl. all Pipelines) show as blank for that firm."
   ],
   "firms": [
     {
@@ -15,9 +21,15 @@
       "env_prefix": "DTL",
       "case_tag": "application submitted via api",
       "field_overrides": {
-        "client_status": ["Client Status - GHL"],
-        "referral_source": ["Referral Source - Converted"],
-        "liability": ["Liability_notes"]
+        "client_status": [
+          "Client Status - GHL"
+        ],
+        "referral_source": [
+          "Referral Source - Converted"
+        ],
+        "liability": [
+          "Liability_notes"
+        ]
       }
     },
     {
@@ -40,7 +52,129 @@
       "env_prefix": "CW",
       "case_tag": "application submitted via api",
       "field_overrides": {
-        "referral_source": ["Referral Source - Converted"]
+        "referral_source": [
+          "Referral Source - Converted"
+        ]
+      }
+    },
+    {
+      "key": "legacy_zentory",
+      "label": "Legacy Zentory",
+      "source": "clio",
+      "credential_env": "CLIO_LEGACY_ZENTORY",
+      "clio_fields": {
+        "client_name": {
+          "standard": "client.name"
+        },
+        "matter_number": {
+          "standard": "display_number"
+        },
+        "state": {
+          "custom": [
+            "Client Location"
+          ],
+          "standard": "location",
+          "normalize": "us_state"
+        },
+        "case_received_date": {
+          "standard": "open_date"
+        },
+        "accident_date": {
+          "custom": [
+            "Accident Date"
+          ]
+        },
+        "status": {
+          "standard": "status"
+        },
+        "client_status": {
+          "custom": [
+            "File Status"
+          ]
+        },
+        "referral_source": {
+          "custom": [
+            "Referral Source"
+          ]
+        },
+        "intake": {
+          "custom": [
+            "Intake Specialist"
+          ]
+        },
+        "case_manager": {
+          "custom": [
+            "Case Manager"
+          ]
+        },
+        "attorney": {
+          "standard": "responsible_attorney.name"
+        },
+        "bi_claim": {
+          "custom": [
+            "BI Claim No",
+            "BI Claim No."
+          ]
+        },
+        "bi_limit": {
+          "custom": [
+            "BI Limits",
+            "BI Limit"
+          ]
+        },
+        "liability": {
+          "custom": [
+            "Liability"
+          ]
+        },
+        "um_limit": {
+          "custom": [
+            "UM COVERAGE"
+          ]
+        },
+        "hospital": {
+          "custom": [
+            "Hospital.",
+            "Hospital"
+          ]
+        },
+        "ems": {
+          "custom": [
+            "EMS"
+          ]
+        },
+        "iv_date": {
+          "custom": [
+            "Initial Visit",
+            "Initial Visit Date"
+          ]
+        },
+        "total_visits": {
+          "custom": [
+            "Total Visit",
+            "Total Visits"
+          ]
+        },
+        "last_visit": {
+          "custom": [
+            "Last Visit"
+          ]
+        },
+        "settlement_amount": {
+          "custom": [
+            "Settlement Amount"
+          ]
+        },
+        "settlement_date": {
+          "custom": [
+            "Settlement Date"
+          ]
+        },
+        "um_settlement_amount": {
+          "custom": [
+            "UM Settlement Amount"
+          ]
+        }
       }
     }
   ]

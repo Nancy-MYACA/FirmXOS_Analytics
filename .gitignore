@@ -16,6 +16,9 @@ __pycache__/
 # Vercel
 .vercel/
 
+# Local check output (counts and field names only, but keep it local)
+clio_check_result.txt
+
 # Exports downloaded while testing
 FirmXOS_Client_List_*.csv
 FirmXOS_Client_List_*.xlsx

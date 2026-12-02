@@ -30,12 +30,13 @@ class StageRef:
 
 @dataclass
 class Case:
-    id: str                       # GHL contact id
+    id: str                       # GHL contact id, or Clio matter id
     firm_key: str
     firm_label: str
     location_id: str
     values: dict[str, Any] = field(default_factory=dict)
     issues: set[str] = field(default_factory=set)   # data-quality flags, e.g. "invalid:accident_date"
+    source: str = "ghl"                              # "ghl" contact or "clio" matter
 
     def get(self, key: str) -> Any:
         return self.values.get(key)

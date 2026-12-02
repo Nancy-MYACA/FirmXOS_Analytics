@@ -6,8 +6,9 @@ are looked up from a registry, so adding e.g. a PDF export is a new class,
 not an edit to the controller.
 
 Both formats include every column from columns.json (all sections), plus
-the GHL contact id and link. Cells that start with = + - @ are neutralised
-so a value typed into GHL can never run as a spreadsheet formula.
+where the record lives (GHL or Clio), its id and a link to it. Cells that
+start with = + - @ are neutralised so a value typed into GHL or Clio can
+never run as a spreadsheet formula.
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 
 from models.case import Case
 from models.column import ColumnCatalog, ColumnDef
-from services.presenter import CasePresenter, format_value
+from services.presenter import SOURCE_LABELS, CasePresenter, format_value
 
 _FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 
@@ -50,7 +51,7 @@ class _BaseExporter:
         return self._catalog.columns
 
     def _headers(self) -> list[str]:
-        return [c.export_label for c in self._columns] + ["GHL Contact ID", "GHL Link"]
+        return [c.export_label for c in self._columns] + ["Source", "Record ID (GHL contact / Clio matter)", "Record Link"]
 
 
 class CsvExporter(_BaseExporter):
@@ -64,7 +65,7 @@ class CsvExporter(_BaseExporter):
         writer.writerow(self._headers())
         for case in cases:
             row = [safe_text(format_value(c, case.values.get(c.key))) for c in self._columns]
-            writer.writerow(row + [case.id, self._presenter.ghl_url(case)])
+            writer.writerow(row + [SOURCE_LABELS.get(case.source, case.source), case.id, self._presenter.record_url(case)])
         # UTF-8 BOM so Excel opens accented names (Piñero) correctly.
         return ("﻿" + buffer.getvalue()).encode("utf-8")
 
@@ -91,7 +92,7 @@ class XlsxExporter(_BaseExporter):
         ws.append([self._header_cell(ws, h, self._HEADER_FILL) for h in self._headers()])
         for case in cases:
             row = [self._value_cell(ws, c, case.values.get(c.key)) for c in self._columns]
-            row += [case.id, self._presenter.ghl_url(case)]
+            row += [SOURCE_LABELS.get(case.source, case.source), case.id, self._presenter.record_url(case)]
             ws.append(row)
         ws.auto_filter.ref = f"A2:{_col_letter(len(self._headers()))}{len(cases) + 2}"
 
@@ -105,7 +106,8 @@ class XlsxExporter(_BaseExporter):
             label = column.section_label if column.section_key != previous else ""
             previous = column.section_key
             row.append(self._header_cell(ws, label, self._SECTION_FILL))
-        return row + [self._header_cell(ws, "GHL", self._SECTION_FILL), self._header_cell(ws, "", self._SECTION_FILL)]
+        return row + [self._header_cell(ws, "Record", self._SECTION_FILL)] + [
+            self._header_cell(ws, "", self._SECTION_FILL) for _ in range(2)]
 
     def _header_cell(self, ws, text: str, fill: PatternFill) -> WriteOnlyCell:
         cell = WriteOnlyCell(ws, value=text)

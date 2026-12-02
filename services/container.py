@@ -13,7 +13,9 @@ from pathlib import Path
 
 from flask import Flask, current_app
 
-from models.column import ColumnCatalog
+from models.clio.client import ClioTokenProvider, ReadOnlyClioClient
+from models.clio.repository import ClioAccountRepository
+from models.column import CatalogError, ColumnCatalog
 from models.firm import Firm, FirmRegistry
 from models.ghl.client import ReadOnlyGhlClient
 from models.ghl.repository import GhlLocationRepository
@@ -21,7 +23,8 @@ from models.user import AppUserRepository
 from services.auth_service import AuthService
 from services.case_mapper import CaseMapper
 from services.case_service import CaseService, CategoryCanonicalizer
-from services.case_source import CaseSource, GhlCaseSource
+from services.case_source import CaseSource, ClioCaseSource, GhlCaseSource, RoutingCaseSource
+from services.clio_mapper import ClioCaseMapper, ClioContextBuilder
 from services.export_service import CsvExporter, ExportService, XlsxExporter
 from services.filter_service import CaseFilter, FilterOptionsBuilder, FilterParser
 from services.firm_context import FirmContextBuilder
@@ -52,6 +55,10 @@ def build_container(config, source: CaseSource | None = None, firms: FirmRegistr
     catalog = ColumnCatalog.from_file(Path(config["COLUMNS_FILE"]))
     firms = firms or FirmRegistry.from_file(Path(config["FIRMS_FILE"]))
     summary_spec = SummarySpec.from_file(Path(config["SUMMARY_FILE"]), catalog)
+    for firm in firms.all:   # a typo in firms.json fails at startup, not silently
+        unknown = sorted(k for k in list(firm.clio_fields) + list(firm.field_overrides) if not catalog.has(k))
+        if unknown:
+            raise CatalogError(f"firms.json: firm {firm.key!r} maps unknown columns {unknown}")
 
     if source is None:
         def repository_for(firm: Firm) -> GhlLocationRepository:
@@ -64,9 +71,16 @@ def build_container(config, source: CaseSource | None = None, firms: FirmRegistr
             )
             return GhlLocationRepository(client, firm.location_id, config["GHL_PAGE_LIMIT"], config["GHL_MAX_WORKERS"])
 
-        source = GhlCaseSource(repository_for, FirmContextBuilder(catalog), CaseMapper(catalog))
+        def clio_repository_for(firm: Firm) -> ClioAccountRepository:
+            tokens = ClioTokenProvider(firm.clio_token_url)
+            return ClioAccountRepository(ReadOnlyClioClient(tokens, base_url=config["CLIO_API_URL"]))
 
-    presenter = CasePresenter(catalog, config["GHL_APP_URL"])
+        source = RoutingCaseSource({
+            "ghl": GhlCaseSource(repository_for, FirmContextBuilder(catalog), CaseMapper(catalog)),
+            "clio": ClioCaseSource(clio_repository_for, ClioContextBuilder(catalog), ClioCaseMapper(catalog)),
+        })
+
+    presenter = CasePresenter(catalog, config["GHL_APP_URL"], config["CLIO_APP_URL"])
     users = AppUserRepository(config["APP_PERMISSION_KEY"])
     return Container(
         catalog=catalog,

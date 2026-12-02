@@ -51,7 +51,7 @@ def test_csv_export_has_every_column_and_neutralises_formulas(client, catalog):
     assert resp.status_code == 200 and "attachment" in resp.headers["Content-Disposition"]
     rows = list(csv.reader(io.StringIO(resp.data.decode("utf-8-sig"))))
     header, body = rows[0], rows[1:]
-    assert len(header) == len(catalog.columns) + 2
+    assert len(header) == len(catalog.columns) + 3
     assert "BI Claim (Limits / Liability)" in header and "BI Claim (Pipelines)" in header
     assert len(body) == 3
     notes = header.index("Treatment Notes")
@@ -63,7 +63,7 @@ def test_xlsx_export(client, catalog):
     ws = load_workbook(io.BytesIO(resp.data)).active
     assert ws["A1"].value == "General" and ws["A2"].value == "Firm"
     assert ws.max_row == 2 + 4
-    assert ws.max_column == len(catalog.columns) + 2
+    assert ws.max_column == len(catalog.columns) + 3
 
 
 def test_unknown_export_format(client):

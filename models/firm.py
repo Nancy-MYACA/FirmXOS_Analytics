@@ -1,9 +1,15 @@
 """
-models/firm.py — GHL sub-accounts (firms) the dashboard reads from.
+models/firm.py — The firms (data sources) the dashboard reads from.
 
-Firm metadata lives in mappings/firms.json; secrets come from the
-environment (GHL_<PREFIX>_API_KEY / GHL_<PREFIX>_LOCATION_ID). The API key
-is excluded from repr() so it never lands in a log line or traceback.
+Each firm lives in one system:
+  * "ghl"  — a GHL sub-account. Secrets: GHL_<PREFIX>_API_KEY / GHL_<PREFIX>_LOCATION_ID.
+  * "clio" — a Clio account with no GHL sub-account (Legacy Zentory). Secret: the
+             environment variable named in `credential_env`, holding the token-broker
+             link that hands out a short-lived Clio access token.
+
+Firm metadata lives in mappings/firms.json; secrets only ever come from the
+environment and are excluded from repr(), so they never land in a log line,
+traceback or error message.
 """
 
 from __future__ import annotations
@@ -14,20 +20,58 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Mapping, Optional
 
+SOURCES = frozenset({"ghl", "clio"})
+
+
+@dataclass(frozen=True)
+class ClioFieldSpec:
+    """Where one dashboard column comes from in Clio.
+
+    standard:  a built-in matter attribute path, e.g. "display_number", "client.name",
+               "responsible_attorney.name", "open_date", "status", "location".
+    custom:    custom field names to try (first one present wins); matching ignores case/spaces.
+    normalize: optional clean-up, e.g. "us_state" turns "Houston, Texas" into "TX".
+    """
+
+    standard: Optional[str] = None
+    custom: tuple[str, ...] = ()
+    normalize: Optional[str] = None
+
+    @classmethod
+    def from_dict(cls, raw: dict) -> "ClioFieldSpec":
+        custom = raw.get("custom") or ()
+        return cls(
+            standard=raw.get("standard"),
+            custom=tuple([custom] if isinstance(custom, str) else custom),
+            normalize=raw.get("normalize"),
+        )
+
 
 @dataclass(frozen=True)
 class Firm:
     key: str
     label: str
     env_prefix: str
-    case_tag: str
+    case_tag: str = ""
     location_id: str = ""
     api_key: str = field(default="", repr=False)
     field_overrides: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    source: str = "ghl"
+    credential_env: str = ""
+    clio_token_url: str = field(default="", repr=False)
+    clio_fields: Mapping[str, ClioFieldSpec] = field(default_factory=dict)
 
     @property
     def is_configured(self) -> bool:
+        if self.source == "clio":
+            return bool(self.clio_token_url)
         return bool(self.api_key and self.location_id and self.case_tag)
+
+    @property
+    def missing_settings_hint(self) -> str:
+        if self.source == "clio":
+            return f"Not configured — set {self.credential_env or 'the Clio credential'}"
+        return f"Not configured — set GHL_{self.env_prefix}_API_KEY and GHL_{self.env_prefix}_LOCATION_ID"
 
     def field_names_for(self, column_key: str, default: tuple[str, ...]) -> tuple[str, ...]:
         """GHL field names to try for a column in this firm (override wins)."""
@@ -46,21 +90,34 @@ class FirmRegistry:
         environ = os.environ if environ is None else environ
         with open(path, encoding="utf-8") as fh:
             data = json.load(fh)
-        firms = []
-        for raw in data.get("firms", []):
-            prefix = raw["env_prefix"].upper()
-            firms.append(
-                Firm(
-                    key=raw["key"],
-                    label=raw["label"],
-                    env_prefix=prefix,
-                    case_tag=(environ.get(f"GHL_{prefix}_CASE_TAG") or raw.get("case_tag") or "").strip(),
-                    location_id=(environ.get(f"GHL_{prefix}_LOCATION_ID") or "").strip(),
-                    api_key=(environ.get(f"GHL_{prefix}_API_KEY") or "").strip(),
-                    field_overrides={k: tuple(v) for k, v in (raw.get("field_overrides") or {}).items()},
-                )
+        return cls([cls._parse(raw, environ) for raw in data.get("firms", [])])
+
+    @staticmethod
+    def _parse(raw: dict, environ: Mapping[str, str]) -> Firm:
+        source = raw.get("source", "ghl")
+        if source not in SOURCES:
+            raise ValueError(f"firms.json: firm {raw.get('key')!r} has unknown source {source!r}")
+        prefix = raw.get("env_prefix", raw["key"]).upper()
+        if source == "clio":
+            credential_env = raw.get("credential_env") or ""
+            return Firm(
+                key=raw["key"],
+                label=raw["label"],
+                env_prefix=prefix,
+                source="clio",
+                credential_env=credential_env,
+                clio_token_url=(environ.get(credential_env) or "").strip().strip('"').strip("'"),
+                clio_fields={k: ClioFieldSpec.from_dict(v) for k, v in (raw.get("clio_fields") or {}).items()},
             )
-        return cls(firms)
+        return Firm(
+            key=raw["key"],
+            label=raw["label"],
+            env_prefix=prefix,
+            case_tag=(environ.get(f"GHL_{prefix}_CASE_TAG") or raw.get("case_tag") or "").strip(),
+            location_id=(environ.get(f"GHL_{prefix}_LOCATION_ID") or "").strip(),
+            api_key=(environ.get(f"GHL_{prefix}_API_KEY") or "").strip(),
+            field_overrides={k: tuple(v) for k, v in (raw.get("field_overrides") or {}).items()},
+        )
 
     @property
     def all(self) -> tuple[Firm, ...]:

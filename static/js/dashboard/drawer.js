@@ -53,6 +53,7 @@ export class DetailDrawer {
     this.title.textContent = valueOf("client_name") || "(no name)";
     this.sub.textContent = [detail.firm_label, valueOf("matter_number") && `Matter # ${valueOf("matter_number")}`].filter(Boolean).join(" · ");
     this.link.href = detail.url;
+    this.link.textContent = `Open in ${detail.source_label || "GHL"} ↗`;
 
     if (detail.issues.length) {
       this.body.appendChild(el("div", { className: "drawer__issues" }, [

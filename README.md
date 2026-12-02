@@ -44,10 +44,35 @@ One organised, **read-only** view of every case across the GHL sub-accounts
 was created from the account files in `FirmXos Data Tracking/accounts/`.
 `.env.example` lists every setting with an explanation.
 
+## Legacy Zentory (Clio)
+
+Legacy Zentory has no GHL sub-account, so the dashboard reads it straight from Clio and
+shows it as a fifth firm, **Legacy Zentory**, with the same filters, summary and export.
+Its columns follow the "Legacy Zentory" row of `Mapping.xlsx` (see `clio_fields` in
+`mappings/firms.json`). The Pipelines columns are GHL-only, so they're blank for it. Its
+"Client Location" is turned into a two-letter state; locations that can't be read stay as
+typed and show up in Data Quality. Every Clio matter counts as a case, and you can narrow
+it with the Status filter.
+
+To check the mapping against the real Clio, double-click **`Check Legacy Clio.bat`**. It
+writes `clio_check_result.txt`, which lists the fields found, how often each is filled, and
+the top values. It contains no client names, no matter numbers and no keys.
+
+**How the Clio credential stays safe**
+* `CLIO_LEGACY_ZENTORY` (the token-broker link) only lives in `.env` / Vercel settings, and
+  `.gitignore` keeps `.env` out of GitHub.
+* The link and the Clio token stay on the server. They're never sent to the browser,
+  logged, or put in an error message (the code removes them from errors), and the token is
+  only sent to `app.clio.com`.
+* The Clio client can only read (GET). It has no way to change anything in Clio.
+* The link itself is the secret: anyone who has it can get a Clio token. Use a long random
+  `auth` value on the broker, and change it if it was ever shared or shown.
+
 ## Read-only guarantee
 
-The dashboard **cannot change anything in GHL**. The GHL client in
-`models/ghl/client.py` only has `get()` and `search()`. Any other request (create, update,
+The dashboard **cannot change anything in GHL or Clio**. The GHL client in
+`models/ghl/client.py` only has `get()` and `search()`, and the Clio client in
+`models/clio/client.py` only has GET methods. Any other request (create, update,
 delete, tag, move) is blocked before it leaves the app. `tests/test_read_only.py` checks this.
 
 ## Deploy on Vercel
@@ -60,7 +85,7 @@ store secret values (like a lockbox), and the app reads them instead of `.env`.
 2. In Vercel, choose **New Project**, then import the repo. Vercel finds the Flask `app` in `app.py`
    automatically, so no extra setup file is needed.
 3. Under **Settings → Environment Variables**, add the same names as `.env.example`:
-   `SECRET_KEY` (a new random value), the eight `GHL_*` keys and locations,
+   `SECRET_KEY` (a new random value), the eight `GHL_*` keys and locations, `CLIO_LEGACY_ZENTORY`,
    `DATABASE_URL` (use the Supabase *Transaction Pooler* URL, port 6543),
    `SSO_SHARED_SECRET`, `FIRMXOS_PORTAL_URL`. **Do not** set `FLASK_ENV` or `LOCAL_DEV_NO_AUTH`.
 4. Connect it to the FirmXOS Portal. It sits behind the **FirmXOS Analytics** card
