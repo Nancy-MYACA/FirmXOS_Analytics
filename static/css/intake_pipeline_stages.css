@@ -1,0 +1,52 @@
+/* intake_pipeline_stages.css — Pipeline & Stage tab (moved from FirmXos_NewLeads). Scoped under
+   .intake; colours come from intake.css. */
+
+.intake .il-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.intake .il-card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; cursor: pointer; box-shadow: var(--shadow); }
+.intake .il-card--selected { border-color: var(--brand); }
+.intake .il-card h3 { margin: 0 0 6px; font-size: 14px; }
+.intake .il-card .big { font-size: 26px; font-weight: 700; }
+.intake .il-card .m { color: var(--mute); font-size: 12px; }
+.intake .err { color: var(--bad); font-size: 12px; }
+
+.intake .il-filters {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px;
+  display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 16px;
+}
+.intake .il-filters label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--mute); text-transform: uppercase; letter-spacing: .03em; }
+.intake .il-filters select { max-width: 250px; }
+.intake .w-80 { width: 80px; }
+.intake .w-180 { width: 180px; }
+
+.intake .il-panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 16px; overflow: hidden; }
+.intake .il-panel h2 { font-size: 15px; margin: 0; padding: 12px 14px; border-bottom: 1px solid var(--line); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.intake .il-panel h2 .m { font-weight: 400; color: var(--mute); font-size: 12px; }
+.intake .il-panel h2 .sp { flex: 1; }
+
+.intake .tw { overflow: auto; max-height: 72vh; }
+.intake .tw-short { max-height: 50vh; }
+.intake .il-panel table { border-collapse: collapse; width: 100%; }
+.intake .il-panel th, .intake .il-panel td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; white-space: nowrap; }
+.intake .il-panel th { position: sticky; top: 0; z-index: 1; background: var(--surface-2); font-size: 12px; cursor: pointer; user-select: none; }
+.intake .il-panel td.n, .intake .il-panel th.n { text-align: right; }
+.intake .il-panel tr:hover td { background: var(--surface-2); }
+.intake .pl td { background: var(--surface-2); font-weight: 600; cursor: pointer; }
+.intake .st { cursor: pointer; }
+.intake .st td:first-child { padding-left: 26px; }
+
+.intake .age1 { color: var(--good); }
+.intake .age2 { color: var(--warn); font-weight: 600; }
+.intake .age3 { color: var(--bad); font-weight: 700; }
+.intake .il-chip { display: inline-block; padding: 1px 7px; border-radius: 10px; background: var(--surface-2); font-size: 12px; }
+.intake .s0 { color: var(--good); } .intake .s1 { color: var(--blue); } .intake .s2 { color: var(--bad); } .intake .s3 { color: var(--mute); }
+.intake .pp { display: block; font-size: 12.5px; line-height: 1.55; }
+.intake .pp b { font-weight: 600; }
+.intake .pp .d { color: var(--mute); }
+.intake .none { color: var(--bad); font-size: 12px; font-weight: 600; }
+.intake .wrap { white-space: normal; min-width: 180px; display: inline-block; }
+.intake .pager { display: flex; gap: 8px; align-items: center; padding: 10px 14px; color: var(--mute); }
+.intake .note { color: var(--mute); font-size: 12px; padding: 0 2px 20px; }
+
+.intake .il-panel h2 .il-btn { margin-left: 4px; }
+.intake .pager .il-btn { padding: 5px 10px; }
+.intake .il-filters .il-btn { align-self: end; }

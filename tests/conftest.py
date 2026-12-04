@@ -110,6 +110,16 @@ class FakeGhlRepository:
         rows = CONTACTS.get(self._firm_key, [])
         return ContactFetchResult(contacts=rows, reported_total=len(rows))
 
+    def opportunities(self, pipeline_id):
+        """Pipeline & Stage tab: the opportunities in one pipeline, built from the contacts' own."""
+        out = []
+        for c in CONTACTS.get(self._firm_key, []):
+            for n, o in enumerate(c.get("opportunities") or []):
+                if o["pipelineId"] == pipeline_id:
+                    out.append({**o, "id": f"{c['id']}-{pipeline_id}-{n}", "contactId": c["id"],
+                                "createdAt": "2026-10-01T12:00:00.000Z", "lastStageChangeAt": "2026-11-20T12:00:00.000Z"})
+        return out
+
 
 @pytest.fixture
 def catalog():
@@ -126,24 +136,25 @@ def firms():
     ])
 
 
+def fake_ghl_repository(firm):
+    # Zentory has no Case Status 2 field in GHL — mirrors the live setup.
+    fields = [f for f in CUSTOM_FIELDS if not (firm.key == "zentory" and f["id"] == "f_cs2")]
+    return FakeGhlRepository(firm.key, fields)
+
+
 @pytest.fixture
 def source(catalog):
     from services.case_mapper import CaseMapper
     from services.case_source import GhlCaseSource
     from services.firm_context import FirmContextBuilder
 
-    def factory(firm):
-        # Zentory has no Case Status 2 field in GHL — mirrors the live setup.
-        fields = [f for f in CUSTOM_FIELDS if not (firm.key == "zentory" and f["id"] == "f_cs2")]
-        return FakeGhlRepository(firm.key, fields)
-
-    return GhlCaseSource(factory, FirmContextBuilder(catalog), CaseMapper(catalog))
+    return GhlCaseSource(fake_ghl_repository, FirmContextBuilder(catalog), CaseMapper(catalog))
 
 
 @pytest.fixture
 def app(source, firms):
     from app import create_app
-    flask_app = create_app("development", case_source=source, firms=firms)
+    flask_app = create_app("development", case_source=source, firms=firms, ghl_repository_for=fake_ghl_repository)
     flask_app.config.update(TESTING=True, WTF_CSRF_ENABLED=False)
     return flask_app
 

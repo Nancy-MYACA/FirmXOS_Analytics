@@ -1,21 +1,23 @@
 """
 models/ghl/repository.py — Read queries for one GHL location (sub-account).
 
-Everything the dashboard needs from GHL comes from four read calls:
+Everything the dashboard needs from GHL comes from these read calls:
   * custom field definitions  GET  /locations/{id}/customFields
   * users (contact owners)    GET  /users/?locationId=
   * pipelines + stages        GET  /opportunities/pipelines?locationId=
+  * opportunities (reports)   GET  /opportunities/search?pipeline_id=   (Pipeline & Stage tab)
   * case contacts             POST /contacts/search   (read-only search)
 
 The contact search already returns each contact's opportunities
-(pipelineId / pipelineStageId / status), so no per-pipeline opportunity
-calls are needed. Pages are sorted by dateAdded ascending, so a contact
+(pipelineId / pipelineStageId / status), so Cases Overview needs no
+per-pipeline opportunity calls; only the Pipeline & Stage tab makes them. Pages are sorted by dateAdded ascending, so a contact
 created mid-load lands on the last page instead of shifting earlier pages.
 """
 
 from __future__ import annotations
 
 import math
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
@@ -64,6 +66,29 @@ class GhlLocationRepository:
     def pipelines(self) -> list[dict]:
         data = self._client.get("/opportunities/pipelines", params={"locationId": self._location_id})
         return data.get("pipelines") or []
+
+    def opportunities(self, pipeline_id: str, page_limit: int = 100, max_pages: int = 2000,
+                      pause_seconds: float = 0.1) -> list[dict]:
+        """Every opportunity in one pipeline (GET, cursor-paged with startAfter/startAfterId).
+
+        Used by the Pipeline & Stage report, which needs createdAt and
+        lastStageChangeAt — the contact search's embedded opportunities don't carry them.
+        """
+        params: dict = {"location_id": self._location_id, "pipeline_id": pipeline_id, "limit": page_limit}
+        out: list[dict] = []
+        for _ in range(max_pages):
+            data = self._client.get("/opportunities/search", params=params)
+            batch = data.get("opportunities") or []
+            out.extend(batch)
+            meta = data.get("meta") or {}
+            if len(batch) < page_limit or not meta.get("startAfterId"):
+                return out
+            if meta.get("total") and len(out) >= int(meta["total"]):
+                return out
+            params = dict(params, startAfter=meta.get("startAfter"), startAfterId=meta["startAfterId"])
+            if pause_seconds:
+                time.sleep(pause_seconds)   # stay well under GHL's rate limit (shared with n8n)
+        return out
 
     # ── Contacts ────────────────────────────────────────────────────────────
     def contacts_with_tag(self, tag: str) -> ContactFetchResult:

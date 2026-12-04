@@ -27,6 +27,28 @@ One organised, **read-only** view of every case across the GHL sub-accounts
 * **Export**: CSV or Excel of the filtered list. It always includes **every field**
   (all sections), plus the GHL contact id and link.
 
+Two more reports sit in the left menu. They were moved in from the standalone
+**FirmXos_NewLeads** app (Dec 2026) with their rules unchanged, and cover the four
+GHL firms (Legacy Zentory has no GHL sub-account):
+
+* **New Leads**: leads per firm by month and by day, by Referral Source and by
+  Accident State, with this year's, this month's, yesterday's and daily-average
+  counts. It has the same rules as `FirmXos Data Tracking/scripts/generate_new_leads_report.py`:
+  * a lead is a contact with the firm's case tag, dated by **Case Received Date**;
+  * DTL uses its curated *Referral Source - Converted* field (falling back to the raw
+    one when it's blank), and the other firms use the raw field, cleaned;
+  * Lambo gets its own tab, carved out of DTL;
+  * referral rollups are in `mappings/referral_source_aliases.json`.
+* **Pipeline & Stage**: every tagged case and each GHL pipeline/stage it's in, with
+  days in stage and days on pipeline. It has a stage summary you can click to filter,
+  filters, a per-case or per-pipeline view, and a CSV export. Counts match the GHL
+  pipeline board (the opp status filter defaults to *All*).
+
+Both tabs keep their report for 15 minutes. After that, the old copy is still shown
+instantly while a fresh one is read in the background, and it swaps in by itself
+without clearing your filters. **Refresh** forces a new read, at most once a minute,
+which protects GHL's rate limit (shared with n8n).
+
 ## Run it on your computer
 
 1. Double-click **`Run Case Dashboard.bat`**.
@@ -95,7 +117,10 @@ store secret values (like a lockbox), and the app reads them instead of `.env`.
    redeploy FirmXOS_Auth. The card changes from "Not connected yet" to "Launch →".
 
 On Vercel, each server instance keeps its own copy of the data for 15 minutes. A "cold"
-instance needs about 20 seconds for its first load.
+instance needs about 20 seconds for its first load (Pipeline & Stage: about a minute,
+because it reads every pipeline's opportunities). The two report tabs use the same
+`GHL_*` keys as Cases Overview, so the keys need **View Contacts, View Custom Fields
+and View Opportunities/Pipelines**. Nothing else is needed.
 
 ## Changing what the dashboard shows (no code)
 
@@ -104,6 +129,7 @@ instance needs about 20 seconds for its first load.
 | Columns, sections, which GHL field feeds a column, filters | `mappings/columns.json` |
 | A firm's credentials prefix, case tag, or a field name that differs per firm | `mappings/firms.json` |
 | Summary cards, breakdowns, data-quality checks | `mappings/summary.json` |
+| New Leads referral rollups, which referral field each firm uses, split-out firms (Lambo) | `mappings/referral_source_aliases.json` |
 
 Field names match GHL ignoring capitals and spaces. For example, the sheet's
 "Status (Open/Closed/Pending)" finds GHL's "Status (Open / Closed / Pending)".
@@ -115,7 +141,8 @@ app.py                 Flask app factory + module-level `app` for Vercel
 config.py              settings from environment
 models/                domain objects and data access
   ghl/client.py        read-only GHL HTTP client (retries 429/5xx)
-  ghl/repository.py    custom fields, users, pipelines, case contacts for one location
+  ghl/repository.py    custom fields, users, pipelines, case contacts, opportunities for one location
+  intake/              New Leads + Pipeline & Stage data: contacts, pipelines, referral config
   case.py, column.py, firm.py, user.py, base.py
 services/              business logic, one job per class
   firm_context.py      resolves the sheet's field names to each firm's GHL field ids
@@ -128,8 +155,10 @@ services/              business logic, one job per class
   table_service.py     sorting + pagination
   export_service.py    CSV / Excel exporters (formula-injection safe)
   presenter.py         how values are displayed
+  intake/              New Leads + Pipeline & Stage report rules and their cache
   container.py         wires everything together (dependency injection)
-controllers/           HTTP only: dashboard page, /api/*, /export/*, /auth/*
+controllers/           HTTP only: dashboard page, /api/*, /export/*, /auth/*,
+                       intake.py (/new-leads, /pipeline-stages, /api/intake/*)
 templates/             Jinja views (base, login, dashboard partials)
 static/css, static/js  separate CSS and ES-module JS files (no inline scripts or styles;
                        the Content-Security-Policy blocks them)

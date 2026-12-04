@@ -1,0 +1,78 @@
+{# templates/intake/_new_leads_content.html — the New Leads report body (loaded by new_leads.js). #}
+{% import "intake/_tables.html" as t %}
+{% set dq = report.data_quality %}
+<div class="nl-report"{% if refreshing %} data-refreshing="1"{% endif %}
+     data-generated="{{ report.generated_at.isoformat() }}"
+     data-meta="{{ report.firm_labels|join(', ') }} · {{ report.today.year }} year to date, through {{ report.today.strftime('%B %d, %Y') }} · dates in {{ report.timezone_name }}">
+
+  {% for e in report.errors %}<div class="il-alert il-alert--error">{{ e }}</div>{% endfor %}
+  {% for w in report.warnings %}<div class="il-alert il-alert--warn">{{ w }}</div>{% endfor %}
+
+  {% if dq.has_items %}
+  <div class="dq">
+    <h4>Data quality &mdash; worth a look</h4>
+    <ul>
+      {% if dq.no_date %}<li><strong>{{ dq.no_date|int_commas }}</strong> contacts have no readable Case Received Date and are excluded from every number below.</li>{% endif %}
+      {% if dq.ref_blank %}<li><strong>{{ dq.ref_blank|int_commas }}</strong> leads this year have a blank Referral Source (counted as <code>(not set)</code>).</li>{% endif %}
+      {% if dq.state_blank %}<li><strong>{{ dq.state_blank|int_commas }}</strong> leads this year have no Accident State and no address state (counted as <code>(not set)</code>).</li>{% endif %}
+      {% if dq.unknown %}<li><strong>{{ dq.unknown|int_commas }}</strong> leads have a Referral Source that could not be attributed (placeholder or test text) and are grouped as <code>UNKNOWN</code>.</li>{% endif %}
+      {% if dq.variants %}<li><strong>{{ dq.variants_total }}</strong> referral value{{ '' if dq.variants_total == 1 else 's' }} look like a misspelling of a bigger source. They are still counted separately &mdash; add the mapping to <code>mappings/referral_source_aliases.json</code> to merge them:
+        {% for name, n, best in dq.variants %}<code>{{ name }}</code>&nbsp;({{ n }}) &rarr; <code>{{ best }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</li>{% endif %}
+    </ul>
+  </div>
+  {% endif %}
+
+  <div class="firm-tabs" role="tablist" aria-label="Firm">
+    {% for pane in report.panes %}
+    <button type="button" class="firm-tab{% if loop.first %} active{% endif %}" role="tab"
+            data-pane="{{ pane.pane_id }}" aria-selected="{{ 'true' if loop.first else 'false' }}">
+      {{ pane.label }}<span class="cnt">{{ pane.kpis.total_year|int_commas }}</span>
+    </button>
+    {% endfor %}
+  </div>
+
+  {% for pane in report.panes %}
+  {% set k = pane.kpis %}
+  <section class="pane{% if loop.first %} active{% endif %}" id="{{ pane.pane_id }}" role="tabpanel">
+    <div class="kpirow">
+      <div class="il-kpi"><div class="kpi-val">{{ k.total_year|int_commas }}</div>
+        <div class="kpi-lbl">Leads in {{ k.year }}</div><div class="kpi-sub">Jan 1 &ndash; {{ k.through_label }}</div></div>
+      <div class="il-kpi il-kpi--m"><div class="kpi-val">{{ k.month_total|int_commas }}</div>
+        <div class="kpi-lbl">{{ k.month_name }} so far</div>
+        <div class="kpi-sub">{% if k.prev_month_label %}{{ k.prev_month_label }} full month: {{ k.prev_month_total|int_commas }}{% else %}&mdash;{% endif %}</div></div>
+      <div class="il-kpi il-kpi--d"><div class="kpi-val">{{ k.yesterday_total|int_commas }}</div>
+        <div class="kpi-lbl">Yesterday</div><div class="kpi-sub">{{ k.yesterday_label }}</div></div>
+      <div class="il-kpi il-kpi--p"><div class="kpi-val">{{ '%.1f'|format(k.avg_per_day) }}</div>
+        <div class="kpi-lbl">Avg / day this month</div><div class="kpi-sub">over {{ k.days_elapsed }} day{{ '' if k.days_elapsed == 1 else 's' }}</div></div>
+    </div>
+
+    <div class="grid2">
+      <div class="il-card">
+        <div class="il-section-title">New leads by month &mdash; {{ k.year }}</div>
+        <div class="section-note">Dated by Case Received Date.</div>
+        {{ t.matrix_table(pane.by_month) if pane.is_combined else t.bar_table(pane.by_month) }}
+      </div>
+      <div class="il-card">
+        <div class="il-section-title">New leads by day &mdash; {{ report.month_name }} {{ k.year }}</div>
+        <div class="section-note">Through {{ k.through_label }}.</div>
+        {{ t.matrix_table(pane.by_day) if pane.is_combined else t.bar_table(pane.by_day) }}
+      </div>
+    </div>
+
+    {% if pane.is_combined %}
+    <div class="il-card"><div class="il-section-title">All firms combined &mdash; by month</div>{{ t.bar_table(pane.combined_month) }}</div>
+    <div class="il-card"><div class="il-section-title">All firms combined &mdash; by day, {{ report.month_name }} {{ k.year }}</div>{{ t.bar_table(pane.combined_day) }}</div>
+    {% endif %}
+
+    <h2 class="group-title">Referral Source</h2>
+    <p class="section-note">{{ t.source_note(pane.source_note) }} Rollups are editable in <code>mappings/referral_source_aliases.json</code>. Top {{ report.top_n_referral }} shown, the rest rolled into &ldquo;Other&rdquo;.</p>
+    <div class="il-card"><div class="il-section-title">By month &mdash; {{ k.year }}</div>{{ t.matrix_table(pane.ref_month) }}</div>
+    <div class="il-card"><div class="il-section-title">By day &mdash; {{ report.month_name }} {{ k.year }}</div>{{ t.matrix_table(pane.ref_day) }}</div>
+
+    <h2 class="group-title">Accident State</h2>
+    <p class="section-note">From the Accident State field, falling back to the contact&rsquo;s address state when blank. Top {{ report.top_n_state }} shown.</p>
+    <div class="il-card"><div class="il-section-title">By month &mdash; {{ k.year }}</div>{{ t.matrix_table(pane.state_month) }}</div>
+    <div class="il-card"><div class="il-section-title">By day &mdash; {{ report.month_name }} {{ k.year }}</div>{{ t.matrix_table(pane.state_day) }}</div>
+  </section>
+  {% endfor %}
+</div>

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block title %}New Leads — {{ app_name }}{% endblock %}
+{% block page_title %}New Leads{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/intake.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/intake_new_leads.css') }}">
+{% endblock %}
+
+{% block topbar_actions %}
+<span class="freshness" id="nlFreshness" aria-live="polite">Loading…</span>
+<button type="button" class="btn-secondary btn--sm" id="nlRefresh" title="Read GHL again now">
+  <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+  <span>Refresh</span>
+</button>
+{% endblock %}
+
+{% block content %}
+<div class="intake">
+  <p class="il-meta" id="nlMeta">New leads per firm, pulled live from GHL.</p>
+  <div id="nlContent"
+       data-src="{{ url_for('intake.new_leads_content') }}"
+       data-login="{{ url_for('auth.login', next=url_for('intake.new_leads')) }}"
+       aria-live="polite">
+    <div class="loading-panel">
+      <div class="spinner" aria-hidden="true"></div>
+      <div>
+        <strong>Pulling leads from GHL…</strong>
+        <p class="text-muted">The first load reads every firm and can take up to a minute. After that it is instant until the next refresh.</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/intake/new_leads.js') }}"></script>
+{% endblock %}

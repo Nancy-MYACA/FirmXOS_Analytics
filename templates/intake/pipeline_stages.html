@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+
+{% block title %}Pipeline &amp; Stage — {{ app_name }}{% endblock %}
+{% block page_title %}Pipeline &amp; Stage{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/intake.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/intake_pipeline_stages.css') }}">
+{% endblock %}
+
+{% block topbar_actions %}
+<span class="freshness" id="gen" aria-live="polite">Loading…</span>
+<button type="button" class="btn-secondary btn--sm" id="ps-export" disabled title="Download the table below as it is filtered now">
+  <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+  Export CSV
+</button>
+<button type="button" class="btn-secondary btn--sm" id="ps-refresh" title="Read GHL again now">
+  <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+  <span>Refresh</span>
+</button>
+{% endblock %}
+
+{% block content %}
+<div class="intake">
+  <p class="il-meta">Every tagged case and where it sits in each GHL pipeline, pulled live from GHL.</p>
+
+  <div id="ps-status" aria-live="polite">
+    <div class="loading-panel">
+      <div class="spinner" aria-hidden="true"></div>
+      <div>
+        <strong>Pulling cases and pipelines from GHL…</strong>
+        <p class="text-muted">The first load reads every pipeline of every firm and can take a minute or two. After that it is instant until the next refresh.</p>
+      </div>
+    </div>
+  </div>
+  <div id="ps-alerts"></div>
+
+  <div id="ps-app" hidden
+       data-src="{{ url_for('intake.pipeline_stages_data') }}"
+       data-login="{{ url_for('auth.login', next=url_for('intake.pipeline_stages')) }}">
+    <div class="il-cards" id="cards"></div>
+
+    <div class="il-filters">
+      <label>Sub-account<select id="fAcct"></select></label>
+      <label>Pipeline<select id="fPipe"></select></label>
+      <label>Stage<select id="fStage"></select></label>
+      <label>Opp status<select id="fStat">
+        <option value="">All (matches GHL)</option><option value="0">Open</option><option value="1">Won</option>
+        <option value="2">Lost</option><option value="3">Abandoned</option></select></label>
+      <label>In a pipeline?<select id="fIn">
+        <option value="">All cases</option><option value="y">In at least one</option><option value="n">Not in any</option></select></label>
+      <label class="clio-only">Client / File Status (Clio)<select id="fCs"></select></label>
+      <label class="clio-only">Clio matter<select id="fClio">
+        <option value="">All</option><option>Open</option><option>Pending</option><option>Closed</option><option value="-">No Clio match</option></select></label>
+      <label>Case Manager<select id="fCm"></select></label>
+      <label>Days in stage &ge;<input id="fDays" type="number" min="0" class="w-80" placeholder="0"></label>
+      <label>Search<input id="fQ" placeholder="client or matter #" class="w-180"></label>
+      <button type="button" class="il-btn" id="fReset">Reset</button>
+    </div>
+
+    <section class="il-panel">
+      <h2>Stage summary <span class="m">cases per pipeline and stage · click to filter · days are medians</span></h2>
+      <div class="tw tw-short"><table id="sum"></table></div>
+    </section>
+
+    <section class="il-panel">
+      <h2><span id="title">Cases</span> <span class="m" id="cnt"></span><span class="sp"></span>
+        <button type="button" class="il-btn il-btn--on" id="vCase">One row per case</button>
+        <button type="button" class="il-btn" id="vOpp">One row per pipeline</button>
+      </h2>
+      <div class="tw"><table id="det"></table></div>
+      <div class="pager" id="pager"></div>
+    </section>
+
+    <div class="note">
+      <b>Which cases are included:</b> DTL, ZenXOS and CW: contacts tagged <i>application submitted via api</i>.
+      Zentory: contacts tagged <i>form submitted</i>. Contacts without the tag, and their opportunities, are left out.
+      Legacy Zentory isn't here because it has no GHL sub-account.
+      <b>Days on pipeline</b> = days since the opportunity was created (if it was moved here from another pipeline, GHL keeps the original created date).
+      <b>Days in stage</b> = days since GHL's last stage change on the opportunity.
+      <b>GHL Client Status</b> is the contact field (DTL "Client Status - GHL", Zentory "Client Status").
+      Age colours: green &lt; 14 days, amber 14&ndash;30, red &gt; 30.
+      <span class="err" id="snote"></span>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/intake/pipeline_stages.js') }}"></script>
+{% endblock %}

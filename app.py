@@ -2,8 +2,10 @@
 app.py — Flask application factory and Vercel entry point.
 
 FirmXOS Case Dashboard: one organised, read-only view of every case across
-the GHL sub-accounts (DTL, Zentory, ZenXOS, CW), laid out like Mapping.xlsx,
-with filters, a KPI summary and a full client-list export.
+the GHL sub-accounts (DTL, Zentory, ZenXOS, CW) and Legacy Zentory (Clio),
+laid out like Mapping.xlsx, with filters, a KPI summary and a full client-list
+export — plus the New Leads and Pipeline & Stage reports (left menu), moved in
+from the standalone FirmXos_NewLeads app.
 
 MVC monolith:
   models/       domain objects + data access (GHL read-only API, app_users)
@@ -35,12 +37,13 @@ _CSP = (
 )
 
 
-def create_app(env: str | None = None, case_source=None, firms=None) -> Flask:
+def create_app(env: str | None = None, case_source=None, firms=None, ghl_repository_for=None) -> Flask:
     app = Flask(__name__, template_folder="templates", static_folder="static")
     app.config.from_object(get_config(env))
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
-    register_container(app, build_container(app.config, source=case_source, firms=firms))
+    register_container(app, build_container(app.config, source=case_source, firms=firms,
+                                            ghl_repository_for=ghl_repository_for))
     csrf.init_app(app)
     _init_login(app)
     _register_blueprints(app)
@@ -79,8 +82,9 @@ def _register_blueprints(app: Flask) -> None:
     from controllers.auth import auth_bp
     from controllers.dashboard import dashboard_bp
     from controllers.export import export_bp
+    from controllers.intake import intake_bp
 
-    for bp in (auth_bp, dashboard_bp, api_bp, export_bp):
+    for bp in (auth_bp, dashboard_bp, api_bp, export_bp, intake_bp):
         app.register_blueprint(bp)
 
 

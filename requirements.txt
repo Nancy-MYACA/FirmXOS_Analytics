@@ -9,3 +9,4 @@ openpyxl==3.1.5
 bcrypt==4.2.0
 pg8000==1.31.2
 scramp==1.4.17  # pg8000 1.31.2 breaks with scramp 1.5+ (same pin as the other FirmXOS apps)
+tzdata==2025.2  # time-zone data for the New Leads tab (Windows has none built in)

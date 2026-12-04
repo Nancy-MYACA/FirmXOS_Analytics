@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Callable
+from zoneinfo import ZoneInfo
 
 from flask import Flask, current_app
 
@@ -19,6 +21,8 @@ from models.column import CatalogError, ColumnCatalog
 from models.firm import Firm, FirmRegistry
 from models.ghl.client import ReadOnlyGhlClient
 from models.ghl.repository import GhlLocationRepository
+from models.intake.ghl_reports_repository import GhlReportsRepository
+from models.intake.referral_config_repository import ReferralConfigRepository
 from models.user import AppUserRepository
 from services.auth_service import AuthService
 from services.case_mapper import CaseMapper
@@ -28,6 +32,11 @@ from services.clio_mapper import ClioCaseMapper, ClioContextBuilder
 from services.export_service import CsvExporter, ExportService, XlsxExporter
 from services.filter_service import CaseFilter, FilterOptionsBuilder, FilterParser
 from services.firm_context import FirmContextBuilder
+from services.intake.cache import TTLCache
+from services.intake.clio_status import NullClioStatusProvider
+from services.intake.contact_cache import CachedContactSource
+from services.intake.new_leads_service import NewLeadsService
+from services.intake.pipeline_stage_service import PipelineStageService
 from services.presenter import CasePresenter
 from services.summary_service import SummaryService, SummarySpec
 from services.table_service import TableService
@@ -49,9 +58,12 @@ class Container:
     exports: ExportService
     auth: AuthService
     users: AppUserRepository
+    new_leads: NewLeadsService
+    pipeline_stages: PipelineStageService
 
 
-def build_container(config, source: CaseSource | None = None, firms: FirmRegistry | None = None) -> Container:
+def build_container(config, source: CaseSource | None = None, firms: FirmRegistry | None = None,
+                    ghl_repository_for: Callable[[Firm], GhlLocationRepository] | None = None) -> Container:
     catalog = ColumnCatalog.from_file(Path(config["COLUMNS_FILE"]))
     firms = firms or FirmRegistry.from_file(Path(config["FIRMS_FILE"]))
     summary_spec = SummarySpec.from_file(Path(config["SUMMARY_FILE"]), catalog)
@@ -60,28 +72,31 @@ def build_container(config, source: CaseSource | None = None, firms: FirmRegistr
         if unknown:
             raise CatalogError(f"firms.json: firm {firm.key!r} maps unknown columns {unknown}")
 
-    if source is None:
-        def repository_for(firm: Firm) -> GhlLocationRepository:
-            client = ReadOnlyGhlClient(
-                api_key=firm.api_key,
-                base_url=config["GHL_BASE_URL"],
-                api_version=config["GHL_API_VERSION"],
-                timeout_seconds=config["GHL_TIMEOUT_SECONDS"],
-                max_retry_seconds=config["GHL_MAX_RETRY_SECONDS"],
-            )
-            return GhlLocationRepository(client, firm.location_id, config["GHL_PAGE_LIMIT"], config["GHL_MAX_WORKERS"])
+    def repository_for(firm: Firm) -> GhlLocationRepository:
+        client = ReadOnlyGhlClient(
+            api_key=firm.api_key,
+            base_url=config["GHL_BASE_URL"],
+            api_version=config["GHL_API_VERSION"],
+            timeout_seconds=config["GHL_TIMEOUT_SECONDS"],
+            max_retry_seconds=config["GHL_MAX_RETRY_SECONDS"],
+        )
+        return GhlLocationRepository(client, firm.location_id, config["GHL_PAGE_LIMIT"], config["GHL_MAX_WORKERS"])
 
+    ghl_repository_for = ghl_repository_for or repository_for
+
+    if source is None:
         def clio_repository_for(firm: Firm) -> ClioAccountRepository:
             tokens = ClioTokenProvider(firm.clio_token_url)
             return ClioAccountRepository(ReadOnlyClioClient(tokens, base_url=config["CLIO_API_URL"]))
 
         source = RoutingCaseSource({
-            "ghl": GhlCaseSource(repository_for, FirmContextBuilder(catalog), CaseMapper(catalog)),
+            "ghl": GhlCaseSource(ghl_repository_for, FirmContextBuilder(catalog), CaseMapper(catalog)),
             "clio": ClioCaseSource(clio_repository_for, ClioContextBuilder(catalog), ClioCaseMapper(catalog)),
         })
 
     presenter = CasePresenter(catalog, config["GHL_APP_URL"], config["CLIO_APP_URL"])
     users = AppUserRepository(config["APP_PERMISSION_KEY"])
+    new_leads, pipeline_stages = _intake_reports(config, firms, ghl_repository_for)
     return Container(
         catalog=catalog,
         firms=firms,
@@ -95,7 +110,25 @@ def build_container(config, source: CaseSource | None = None, firms: FirmRegistr
         exports=ExportService([CsvExporter(catalog, presenter), XlsxExporter(catalog, presenter)]),
         auth=AuthService(users),
         users=users,
+        new_leads=new_leads,
+        pipeline_stages=pipeline_stages,
     )
+
+
+def _intake_reports(config, firms: FirmRegistry, repository_for) -> tuple[NewLeadsService, PipelineStageService]:
+    """The New Leads and Pipeline & Stage tabs (GHL firms only — Legacy Zentory has no GHL)."""
+    def ghl_firms() -> list[Firm]:
+        return [f for f in firms.all if f.source == "ghl"]
+
+    cache = TTLCache(config["CACHE_TTL_SECONDS"], config["INTAKE_MIN_REFRESH_SECONDS"])
+    reports = GhlReportsRepository(repository_for)
+    contacts = CachedContactSource(reports, cache)   # both tabs share one contact pull per TTL
+    tz_name = config["REPORT_TIMEZONE"]
+    new_leads = NewLeadsService(
+        ghl_firms, contacts, ReferralConfigRepository(Path(config["REFERRAL_ALIASES_FILE"])),
+        cache, ZoneInfo(tz_name), tz_name)
+    pipeline_stages = PipelineStageService(ghl_firms, contacts, reports, NullClioStatusProvider(), cache)
+    return new_leads, pipeline_stages
 
 
 def register_container(app: Flask, container: Container) -> None:

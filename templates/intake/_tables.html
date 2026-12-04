@@ -1,0 +1,63 @@
+{# templates/intake/_tables.html — table macros for the New Leads tab. Bar widths travel
+   in data-w and are applied by js/intake/new_leads.js, because the CSP forbids inline
+   style attributes. #}
+
+{% macro bar_table(t) -%}
+  {% if not t %}
+    <div class="empty">No leads in this period.</div>
+  {% else %}
+  <table class="data bars">
+    <thead><tr><th>{{ t.unit_label }}</th><th class="num">Leads</th><th class="num">Share</th><th class="barcol"></th></tr></thead>
+    <tbody>
+    {% for r in t.rows %}
+      <tr>
+        <td>{{ r.label }}</td>
+        <td class="num{% if not r.value %} zero{% endif %}">{{ r.value|lead_count }}</td>
+        <td class="num small">{% if r.value %}{{ '%.1f'|format(r.share_pct) }}%{% else %}&mdash;{% endif %}</td>
+        <td class="barcol"><div class="bar-outer"><div class="bar-inner" data-w="{{ r.width_pct }}"></div></div></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+    <tfoot><tr><td>Total</td><td class="num">{{ t.total|lead_count }}</td><td class="num small">100%</td><td></td></tr></tfoot>
+  </table>
+  {% endif %}
+{%- endmacro %}
+
+{% macro matrix_table(t) -%}
+  {% if not t %}
+    <div class="empty">No leads in this period.</div>
+  {% else %}
+  <div class="scroll">
+  <table class="data matrix">
+    <thead><tr>
+      <th class="rowhdr">{{ t.row_label }}</th>
+      {% for lbl in t.column_labels %}<th class="num">{{ lbl }}</th>{% endfor %}
+      <th class="num tot">Total</th>
+    </tr></thead>
+    <tbody>
+    {% for row in t.rows %}
+      <tr>
+        <td class="rowhdr{% if row.muted %} muted{% endif %}">{{ row.label }}</td>
+        {% for v in row.cells %}<td class="num{% if not v %} zero{% endif %}">{{ v|lead_count }}</td>{% endfor %}
+        <td class="num tot">{{ row.total|lead_count }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+    <tfoot><tr>
+      <td class="rowhdr">Total</td>
+      {% for v in t.column_totals %}<td class="num">{{ v|lead_count }}</td>{% endfor %}
+      <td class="num tot">{{ t.grand_total|lead_count }}</td>
+    </tr></tfoot>
+  </table>
+  </div>
+  {% endif %}
+{%- endmacro %}
+
+{% macro source_note(n) -%}
+  {% if n.per_firm %}
+    Each firm uses its own field:
+    {% for firm, field in n.per_firm %}{{ firm }} &rarr; {{ field }}{% if not loop.last %}; {% endif %}{% endfor %}.
+  {% else %}
+    From <strong>{{ n.field_label }}</strong>{% if n.curated %} (curated by the firm, taken as-is){% endif %}{% if n.fallback_count %}, with {{ n.fallback_count|int_commas }} contact{{ '' if n.fallback_count == 1 else 's' }} falling back to Referral Source where it was blank{% endif %}.
+  {% endif %}
+{%- endmacro %}

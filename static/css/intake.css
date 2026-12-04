@@ -1,0 +1,75 @@
+/* ═══════════════════════════════════════════════════════════════
+   intake.css — Shared styles for the New Leads and Pipeline & Stage tabs.
+
+   Those pages came from the standalone FirmXos_NewLeads app. Their colour
+   names (--ink, --mute, --line, ...) are mapped here onto the dashboard's
+   theme (main.css), so both tabs follow the same day/night toggle. Every
+   rule is scoped under .intake, and class names that the dashboard also
+   uses (card, kpi, panel, filters, chip, section-title) carry an il- prefix,
+   so neither side can restyle the other.
+   ═══════════════════════════════════════════════════════════════ */
+
+.intake {
+  --ink: var(--text);
+  --mute: var(--text-muted);
+  --faint: #4b5563;
+  --line: var(--border);
+  --surface-2: var(--input-bg);
+  --brand: var(--red);
+  --brand-ink: #ffffff;
+  --bar: #5b8def;
+  --bar-track: var(--border);
+  --good: var(--success);
+  --warn: var(--warning);
+  --bad: var(--danger);
+  --blue: #60a5fa;
+  --warn-bg: #2a2315; --warn-line: #5c4813; --warn-ink: #fcd34d;
+  --err-bg: #2b1517;  --err-line: #6b1f26;  --err-ink: #fca5a5;
+  --kpi-1: #5b8def; --kpi-2: #60a5fa; --kpi-3: #a78bfa; --kpi-4: #fb923c;
+
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink);
+  min-width: 0;
+}
+:root[data-theme="light"] .intake {
+  --faint: #cbd5e1;
+  --bar: #1e3a5f;
+  --blue: #2563eb;
+  --warn-bg: #fffbeb; --warn-line: #fde68a; --warn-ink: #78350f;
+  --err-bg: #fef2f2;  --err-line: #fecaca;  --err-ink: #991b1b;
+  --kpi-1: #1e3a5f; --kpi-2: #3b82f6; --kpi-3: #8b5cf6; --kpi-4: #f97316;
+}
+
+.intake code { background: var(--surface-2); padding: 1px 5px; border-radius: 3px; font-size: 12px; }
+.intake .il-meta { color: var(--mute); font-size: 12.5px; margin-bottom: 14px; }
+
+.intake [hidden] { display: none !important; }   /* beats display:flex on filter labels */
+.intake button { font: inherit; cursor: pointer; }
+
+/* Form controls (the dashboard has no global select/input look) */
+.intake select,
+.intake input {
+  font: inherit; color: var(--ink); background: var(--input-bg);
+  border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px;
+}
+.intake select:focus,
+.intake input:focus { outline: none; border-color: var(--red); }
+
+/* Small buttons inside the report (view toggles, pager, reset) */
+.intake .il-btn {
+  font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
+  color: var(--ink); background: var(--surface); border: 1px solid var(--line);
+  border-radius: 6px; padding: 6px 11px;
+}
+.intake .il-btn:hover:not(:disabled) { border-color: var(--mute); }
+.intake .il-btn:disabled { opacity: .5; cursor: default; }
+.intake .il-btn--on { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+
+/* Alerts */
+.intake .il-alert { border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; font-size: 13px; border: 1px solid; }
+.intake .il-alert--warn { background: var(--warn-bg); border-color: var(--warn-line); color: var(--warn-ink); }
+.intake .il-alert--error { background: var(--err-bg); border-color: var(--err-line); color: var(--err-ink); }
+
+/* While a refresh runs, dim the old report instead of blanking it */
+.intake .is-busy { opacity: .45; pointer-events: none; transition: opacity .15s; }

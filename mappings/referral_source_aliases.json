@@ -1,0 +1,207 @@
+{
+  "_comment": [
+    "Referral-source normalization map for scripts/generate_new_leads_report.py.",
+    "Seeded 2026-09-16 from the majority raw -> referral_source_converted mapping",
+    "already present on DTL's ghl_contacts, plus the ZEN/* patterns Zentory uses.",
+    "",
+    "WHICH FIELD each firm's referral source comes from is set in",
+    "'source_field_by_account' below - DTL uses its curated Referral Source -",
+    "Converted field, the other firms use the raw one.",
+    "",
+    "HOW IT WORKS. For a RAW field the report cleans the value in this order,",
+    "then looks the result up in 'aliases' below:",
+    "  1. uppercase, trim, collapse repeated whitespace",
+    "  2. strip a leading firm prefix  (DTL/ VED/ ZEN/ ZENA/ ZENTORY/ CW/), repeatedly",
+    "  3. strip a trailing US state code (IMPACTA AS-FL -> IMPACTA AS, HAWKS GA -> HAWKS)",
+    "  4. apply 'aliases' (exact match on the cleaned string)",
+    "For a CURATED field (see 'curated_fields') only steps 1 and 4 run - the value",
+    "is already the firm's own canonical label, so it is not taken apart.",
+    "",
+    "Anything with no alias entry passes through as its cleaned self. Values that",
+    "look like a misspelling of a much bigger source are flagged in the report's",
+    "data-quality panel.",
+    "",
+    "TO ADD A MAPPING: add \"WHAT PEOPLE TYPE\": \"WHAT IT SHOULD ROLL UP TO\".",
+    "Write the key as it looks AFTER steps 1-3 (no DTL/ prefix, no state suffix).",
+    "No code change or restart needed - the report re-reads this file every run."
+  ],
+
+  "_deliberately_not_mapped": [
+    "AV - means different things per firm (DTL's own map sends it to ONCALL OOC,",
+    "     but it is Zentory's single largest source via ZEN/AV). Left as AV so",
+    "     neither firm's number is silently absorbed into the other's.",
+    "MEDCONNECT - DTL's converted field has sent this to UNKNOWN,",
+    "     but they look like real sources, so they are kept as themselves here.",
+    "     Map them explicitly if they really are junk."
+  ],
+
+  "source_field_by_account": {
+    "_comment": [
+      "Which GHL custom field holds the referral source, per account folder name.",
+      "DTL maintains a curated 'Referral Source - Converted' field where staff have",
+      "already corrected each contact by hand; that is DTL's source of truth and it",
+      "beats any rule-based cleanup. The other firms do not have that field at all",
+      "(confirmed 2026-09-17: 0 rows carry the key), so they use the raw field.",
+      "",
+      "A field listed in 'curated_fields' below is trusted as-is: only uppercase/trim",
+      "plus the alias lookup is applied, NOT the firm-prefix or state-suffix stripping,",
+      "so a curated label like 'DTL/INJURY 360' or 'ORG/LARA' survives intact.",
+      "",
+      "If a curated value is blank on a contact, the report falls back to that",
+      "contact's raw referral_source with the full cleanup applied.",
+      "",
+      "Add a firm here by its accounts/<folder> name. Anything not listed uses _default."
+    ],
+    "_default": "referral_source",
+    "dtl": "referral_source_converted"
+  },
+
+  "curated_fields": ["referral_source_converted"],
+
+  "split_out_firms": {
+    "_comment": [
+      "Referral sources that get their OWN firm tab in the New Leads report,",
+      "carved out of the firm they actually live in. Requested by Joel 2026-09-28:",
+      "LAMBO is a DTL source but should be reported as its own firm.",
+      "",
+      "Key = a short slug for the new tab. 'from_account' = the accounts/<folder>",
+      "the contacts live in. 'referral_sources' = the FINAL referral names (after",
+      "cleanup + aliases, exactly as they appear in the report) to move over.",
+      "Matching contacts are REMOVED from the parent firm's numbers and counted",
+      "under this tab instead; the All Firms total does not change.",
+      "Add or remove entries here - no code change needed."
+    ],
+    "lambo": {
+      "label": "Lambo",
+      "from_account": "dtl",
+      "referral_sources": ["LAMBO"]
+    }
+  },
+
+  "aliases": {
+    "LONGHORN": "LONGHORNS",
+    "LONGORN": "LONGHORNS",
+    "LONGORNS": "LONGHORNS",
+    "LONGOHORNS": "LONGHORNS",
+
+    "CARDINAL": "CARDINALS",
+
+    "TINMAN": "TIN MAN",
+    "TIN MAN MARKETING": "TIN MAN",
+    "TINMAN MARKETING": "TIN MAN",
+    "TIN MARKETING": "TIN MAN",
+    "MIAMI HEAT / TIN MAN": "MIAMI HEAT",
+
+    "MIAMIHEAT": "MIAMI HEAT",
+
+    "NO FAULT LEADS": "NO FAULT",
+    "NOFAULT LEADS": "NO FAULT",
+    "800NOFAULT": "NO FAULT",
+    "800 NOFAULT": "NO FAULT",
+
+    "ONCAL": "ONCALL",
+    "ONCALL/OOS": "ONCALL OOC",
+    "ONCALL / OOS": "ONCALL OOC",
+
+    "ACCIDENT EXPERT": "ACCIDENT EXPERTS",
+    "ACCIDENT PROFESSIONAL": "ACCIDENT PROFESSIONALS",
+
+    "IMPACTA": "IMPACTA AS",
+    "IMPACTA A": "IMPACTA AS",
+    "IMPACTA AS": "IMPACTA AS",
+    "IMPACTA CHRIS": "IMPACTA AS",
+    "IMPACTA DIGITAL": "IMPACTA AS",
+    "IMPACTA DOMINUS": "IMPACTA AS",
+    "IMPACTA NEMO": "IMPACTA AS",
+
+    "FIRM MAKETING": "FIRM MARKETING",
+    "MARKETING": "FIRM MARKETING",
+    "VED": "FIRM MARKETING",
+    "LIS": "FIRM MARKETING",
+    "LISY": "FIRM MARKETING",
+    "FIRM MARKETING/AS": "FIRM MARKETING",
+    "FIRM MARKETING/PITO": "FIRM MARKETING",
+    "FIRM MARKETING/PITO A": "FIRM MARKETING",
+    "FIRM MARKETING/PITO C": "FIRM MARKETING",
+    "ELITE/FIRM MARKETING": "FIRM MARKETING",
+
+    "ELITE ACCIDENT": "ELITE",
+    "ELITE ACCIDENT HELP": "ELITE",
+    "ELITE/AS": "ELITE",
+    "ELITE/CARLOS": "ELITE",
+    "ELITE/SHARON": "ELITE",
+    "FIRM MARKETING/ELITE": "ELITE",
+
+    "THE PFIRM, LLC": "THE PFIRM LLC",
+    "THE PFIEM LLC": "THE PFIRM LLC",
+    "P FIRM": "THE PFIRM LLC",
+    "ICC": "THE PFIRM LLC",
+
+    "G SOURCE": "G-SOURCE",
+
+    "YALIANI": "YILLIANI",
+    "YALLIANI/SHEILA": "YILLIANI",
+    "YILIANI": "YILLIANI",
+    "YILIANNI": "YILLIANI",
+    "ANDY/YILLIANI": "YILLIANI",
+
+    "DREAM TEAM LAW": "DTL",
+    "CASE PORT": "DTL",
+    "HERE": "DTL",
+    "MORENO": "DTL",
+    "SHEILA": "DTL",
+    "CM": "DTL",
+    "TEXAS": "DTL",
+    "INJURIE CASE": "DTL",
+    "INJURY CARE": "DTL",
+    "VEDCM": "DTL",
+    "CMORENO/LINDAH": "DTL",
+
+    "INJURY360": "INJURY 360",
+
+    "ORG": "ORG/LARA",
+    "ORG/GOOGLE": "ORG/LARA",
+    "LARA/SHEILA": "ORG/LARA",
+
+    "BARBIE": "BARBIE AYUDA",
+    "BARBIE AYUDA /KARLA": "BARBIE AYUDA",
+    "CARLA/BARBIE": "BARBIE AYUDA",
+
+    "MIKE ASJ": "ALLIANCE",
+    "MIKE/ASJ": "ALLIANCE",
+    "AE ALLIANCE": "ALLIANCE",
+
+    "UMGRP/MARIANA": "UMGRP",
+    "UMGRP / MARIANA": "UMGRP",
+    "UMGRP/KEVIN": "UMGRP",
+
+    "ADRIEN SCHAB / KEVIN KOSKI": "FKM",
+
+    "VICTOR/CALL MAX": "IVJ",
+    "VICTORF/CALL MAX": "IVJ",
+
+    "ANAILEN SANTOS": "SANTOS MARKETING",
+    "CMG THERAPY": "SANTOS MARKETING",
+
+    "KILIMIS": "KLIMIS",
+
+    "PENDING": "PENDING SOURCE",
+
+    "BOURBON/AURA": "AURA",
+    "BOURBON/SITO": "BOURBON",
+
+    "RUDY": "COLOMBIA",
+
+    "SCARFONE": "SCARFONE",
+
+    "EL TIGRE": "TIGRE",
+    "TIGRE (PREMIER)": "TIGRE",
+
+    "_note_2026_09_21": "JERSEY SHORE and CHICAGO BULLS are real sources (DTL curates them). ILLINOIS/NEW JERSEY follow DTL's curated mapping.",
+    "ILLINOIS": "CHICAGO BULLS",
+    "NEW JERSEY": "JERSEY SHORE",
+    "REFERRAL": "UNKNOWN",
+    "REFERRED": "UNKNOWN",
+    "THR": "UNKNOWN"
+  }
+}

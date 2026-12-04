@@ -61,6 +61,8 @@ class Config:
     COLUMNS_FILE: Path = BASE_DIR / "mappings" / "columns.json"
     FIRMS_FILE: Path = BASE_DIR / "mappings" / "firms.json"
     SUMMARY_FILE: Path = BASE_DIR / "mappings" / "summary.json"
+    # Referral-source rollups for the New Leads tab (same file as FirmXos Data Tracking's).
+    REFERRAL_ALIASES_FILE: Path = BASE_DIR / "mappings" / "referral_source_aliases.json"
 
     # ── GHL (read-only) ─────────────────────────────────────────────────────
     GHL_BASE_URL: str = os.environ.get("GHL_BASE_URL", "https://services.leadconnectorhq.com").rstrip("/")
@@ -80,6 +82,13 @@ class Config:
 
     # How long a loaded snapshot is reused before GHL is read again.
     CACHE_TTL_SECONDS: int = _env_int("CACHE_TTL_SECONDS", 900)
+
+    # ── New Leads + Pipeline & Stage tabs ───────────────────────────────────
+    # "Refresh" on those tabs is ignored if their data is younger than this (protects
+    # GHL's rate limit, which n8n and the syncs share).
+    INTAKE_MIN_REFRESH_SECONDS: int = _env_int("INTAKE_MIN_REFRESH_SECONDS", 60)
+    # New Leads counts "today", "yesterday" and "this month" in this time zone.
+    REPORT_TIMEZONE: str = os.environ.get("REPORT_TIMEZONE", "America/New_York")
 
     # ── Auth ────────────────────────────────────────────────────────────────
     # Local-only escape hatch so the dashboard can be run on a laptop before
