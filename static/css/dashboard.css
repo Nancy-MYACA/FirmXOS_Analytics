@@ -343,3 +343,18 @@ button.quality:hover { border-color: var(--red); }
   .filter-group--search, .filter-group--multi, .filter-group--range, .filter-group--presence { max-width: none; }
   .case-table .is-pinned { position: static; }
 }
+
+/* ── List search banner (several Matter #s) ─────────────────────────── */
+.search-report {
+  margin: 0 16px 10px; padding: 10px 14px; border-radius: 8px; font-size: 0.82rem;
+  border: 1px solid var(--warning); background: color-mix(in srgb, var(--warning) 10%, transparent);
+  display: flex; flex-direction: column; gap: 6px;
+}
+.search-report--ok { border-color: var(--success); background: color-mix(in srgb, var(--success) 10%, transparent); }
+.search-report__values { display: flex; flex-wrap: wrap; gap: 6px; }
+.search-report__tag {
+  font-variant-numeric: tabular-nums; padding: 2px 8px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--surface);
+}
+.search-report__warn { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.search-report__firm { padding: 3px 10px; }

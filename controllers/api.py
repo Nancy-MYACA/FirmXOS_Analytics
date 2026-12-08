@@ -65,10 +65,12 @@ def summary():
 @api_bp.get("/cases")
 @login_required
 def cases():
-    snapshot, _criteria, filtered = _filtered()
+    snapshot, criteria, filtered = _filtered()
     cfg = current_app.config
     query = TableQuery.from_args(request.args, container().catalog, cfg["PAGE_SIZE_OPTIONS"], cfg["DEFAULT_PAGE_SIZE"])
-    return jsonify(container().table.page(filtered, query))
+    page = container().table.page(filtered, query)
+    page["search_report"] = container().case_filter.list_report(filtered, criteria)   # None unless a list search
+    return jsonify(page)
 
 
 @api_bp.get("/cases/<firm_key>/<contact_id>")

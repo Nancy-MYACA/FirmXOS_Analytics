@@ -26,6 +26,7 @@ export class TableView {
     this.head = document.getElementById("caseHead");
     this.body = document.getElementById("caseBody");
     this.count = document.getElementById("resultsCount");
+    this.searchReport = document.getElementById("searchReport");
     this.pagination = document.getElementById("pagination");
     this.pageSizeSelect = document.getElementById("pageSize");
     this.exportGroup = document.getElementById("exportGroup");
@@ -77,6 +78,41 @@ export class TableView {
     this.count.textContent = data.total
       ? `Showing ${fmtInt(start)}–${fmtInt(end)} of ${fmtInt(data.total)} cases`
       : "No cases match these filters";
+    this._renderSearchReport(data.search_report);
+  }
+
+  /** Banner for a list search: how many Matter #s were found, which weren't, and which
+   *  matched more than one firm (with one-click buttons to keep a single firm). */
+  _renderSearchReport(report) {
+    clear(this.searchReport);
+    this.searchReport.hidden = !report;
+    if (!report) return;
+    const allFound = report.missing.length === 0;
+    this.searchReport.classList.toggle("search-report--ok", allFound);
+    this.searchReport.appendChild(el("p", { className: "search-report__line" }, [
+      el("strong", { text: "Matter list: " }),
+      `${fmtInt(report.entered)} entered · ${fmtInt(report.found)} found`,
+      allFound ? " — all found." : ` · ${fmtInt(report.missing.length)} not found with the current filters:`,
+    ]));
+    if (!allFound) {
+      this.searchReport.appendChild(el("p", { className: "search-report__values" },
+        report.missing.map((m) => el("span", { className: "search-report__tag", text: m }))));
+    }
+    if (report.in_several_firms.length) {
+      const firms = [...new Set(report.in_several_firms.flatMap((x) => x.firms))].sort();
+      const sample = report.in_several_firms.slice(0, 6).map((x) => x.entry).join(", ");
+      const more = report.in_several_firms.length > 6 ? `, +${report.in_several_firms.length - 6} more` : "";
+      this.searchReport.appendChild(el("p", { className: "search-report__line search-report__warn" }, [
+        `${fmtInt(report.in_several_firms.length)} of these Matter #s exist in more than one firm (${sample}${more}). `,
+        "Keep one firm: ",
+        ...firms.map((firm) => el("button", {
+          className: "btn-secondary btn--sm search-report__firm",
+          attrs: { type: "button" },
+          text: `Only ${firm}`,
+          on: { click: () => this.state.set("f.firm", [firm]) },
+        })),
+      ]));
+    }
   }
 
   _renderHead(columns) {

@@ -48,6 +48,19 @@ export function presetDates(name, today = new Date()) {
   return [iso(from), iso(to)];
 }
 
+/** Entries of a list search: split on commas, semicolons, line breaks or tabs. */
+function splitList(text) {
+  return String(text || "").split(/[\r\n\t,;]+/).map((v) => v.trim().replace(/^#/, "")).filter(Boolean);
+}
+
+/** Same rule as the server (filter_service.parse_search_list): a separator, or several plain numbers. */
+function isList(text) {
+  const value = String(text || "");
+  if (/[\r\n\t,;]/.test(value)) return true;
+  const words = value.trim().split(/\s+/);
+  return words.length > 1 && words.every((w) => /^#?\d+$/.test(w));
+}
+
 export class FiltersView {
   constructor({ meta, options, state }) {
     this.meta = meta;
@@ -156,7 +169,36 @@ export class FiltersView {
       this.moreBtn.setAttribute("aria-expanded", String(open));
     });
     document.getElementById("clearFiltersBtn").addEventListener("click", () => this.state.clear());
-    this.search.addEventListener("input", debounce(() => this.state.setSingle("q", this.search.value.trim()), 300));
+    this._bindSearch();
+  }
+
+  /**
+   * The search box takes one client name / Matter # ("contains"), or a LIST of
+   * Matter #s matched exactly: separate them with commas, press Enter after each
+   * one, or paste a column copied from Excel (its line breaks become commas,
+   * because a one-line box would otherwise glue the numbers together).
+   */
+  _bindSearch() {
+    const apply = () => this.state.setSingle("q", this.search.value.trim());
+    this.search.addEventListener("input", debounce(apply, 300));
+    this.search.addEventListener("paste", (event) => {
+      const text = (event.clipboardData || window.clipboardData)?.getData("text") || "";
+      if (!/[\r\n\t]/.test(text.trim())) return;              // an ordinary one-line paste
+      event.preventDefault();
+      const pasted = splitList(text).join(", ");
+      const { selectionStart, selectionEnd, value } = this.search;
+      const before = value.slice(0, selectionStart).replace(/[\s,;]+$/, "");
+      const after = value.slice(selectionEnd).replace(/^[\s,;]+/, "");
+      this.search.value = [before, pasted, after].filter(Boolean).join(", ");
+      apply();
+    });
+    this.search.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      const value = this.search.value.replace(/\s+$/, "");
+      if (value && !/[,;]$/.test(value)) this.search.value = `${value}, `;   // ready for the next one
+      apply();
+    });
   }
 
   // ── Sync from state ────────────────────────────────────────────────────
@@ -176,7 +218,7 @@ export class FiltersView {
     clear(this.chips);
     const columns = this.meta.columns;
     const labelFor = (key) => {
-      if (key === "q") return "Search";
+      if (key === "q") return isList(this.state.first("q")) ? "Matter list" : "Search";
       if (key === "issue") return "Data quality";
       const defKey = key.startsWith("f.") ? key.slice(2) : key.split(".")[0];
       const def = this.defs[defKey] || columns[defKey];
@@ -187,6 +229,10 @@ export class FiltersView {
     };
     const valueLabel = (key, value) => {
       if (value === BLANK) return "(Blank)";
+      if (key === "q" && isList(value)) {
+        const n = new Set(splitList(value).map((v) => v.toLowerCase())).size;
+        return `${n} matter${n === 1 ? "" : "s"}`;
+      }
       if (key.endsWith(".has")) return value === "yes" ? "has a value" : "blank";
       if (key === "issue") {
         const [kind, col] = value.split(":");

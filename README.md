@@ -14,6 +14,13 @@ One organised, **read-only** view of every case across the GHL sub-accounts
   Case Received Date sit up top. **More filters** holds every other field, grouped by
   section. Every list has a `(Blank)` option for finding cases with nothing filled in.
   Filters show up in the URL, so you can bookmark a filtered view or send it to someone.
+* **Search several matters at once**: in the Search box, type Matter #s separated by commas,
+  press Enter after each one, or paste a column copied from Excel. Each Matter # is then
+  matched **exactly**: 1628 never pulls in 11628, and 2785 does find a Clio number like
+  2785-Smith. A banner above the client list shows how many were found, lists the ones
+  that weren't, and points out numbers that exist in more than one firm (with "Only
+  Zentory" / "Only DTL" buttons). The export gives exactly those cases. One single entry
+  still searches as before (name or Matter # *containing* it).
 * **Settlement or UM Date** filter (top row): shows a case when *either* its Settlement
   Date *or* its UM Date falls in the range, and every date range has quick picks (This
   month, Last month, Last 30 days, This year). While it's on, a card shows how many cases
