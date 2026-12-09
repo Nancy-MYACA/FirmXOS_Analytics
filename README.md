@@ -116,6 +116,10 @@ Cases Overview (no extra GHL/Clio calls). Rules live in `mappings/settlement_red
   status counts by month, and a click-through case list (links to GHL / Clio). Filters: Year, Firm,
   Case Manager and Accident State (pick one or many, same picker as Cases Overview; `filters` in the
   JSON). Each list shows the year's settled cases narrowed by the other filters. Cases / Amount toggle.
+- **Export:** "Export year (Excel)" downloads every settled case in the year with the current filters;
+  each clicked list has Export Excel / Export CSV for exactly those rows
+  (`/export/settlement-reductions/<xlsx|csv>?…&sel.month=&sel.rstate=&sel.complete_month=&sel.status=`,
+  `services/settlement_export.py`). The Excel file has a total row and an "About this export" sheet.
 - Code: `services/settlement_reduction_service.py`, `controllers/settlement.py`,
   `templates/settlement/`, `static/css/settlement.css`, `static/js/settlement/`,
   tests in `tests/test_settlement_reductions.py`.

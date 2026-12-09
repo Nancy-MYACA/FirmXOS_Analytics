@@ -185,4 +185,44 @@ def test_case_manager_and_state_filters(client):
 def test_drill_rows_carry_case_manager_and_state(service):
     c = case("z", settlement_amount=1.0, settlement_date=date(2026, 5, 1), case_manager="Ana", state="FL")
     row = service.build([c], 2026)["cases"][0]
-    assert row["case_manager"] == "Ana" and row["state"] == "FL"
+    assert row["case_manager"] == "Ana" and row["accident_state"] == "FL" and row["state"] == "pending"
+
+
+def test_drill_rows_match_the_counts(client):
+    """Regression: every number on the tab must list exactly that many rows (the Accident State
+    once overwrote the row's reduction state, so every list came back empty)."""
+    report = client.get("/api/settlement-reductions?year=2026").get_json()["report"]
+    for m in report["months"]:
+        for state in ("dated", "undated", "pending"):
+            rows = [r for r in report["cases"] if r["month"] == m["key"] and r["state"] == state]
+            assert len(rows) == m[state]["cases"]
+
+
+def test_export_xlsx_and_csv(client):
+    import io
+    from openpyxl import load_workbook
+
+    resp = client.get("/export/settlement-reductions/xlsx?year=2026&sel.month=2026-11&sel.rstate=pending")
+    assert resp.status_code == 200 and "attachment" in resp.headers["Content-Disposition"]
+    wb = load_workbook(io.BytesIO(resp.data))
+    ws = wb["Cases"]
+    rows = list(ws.iter_rows(values_only=True))
+    assert rows[0][:3] == ("Firm", "Client", "Matter #")
+    body = rows[1:-1]   # last row is the total
+    assert len(body) == 3 and {r[3] for r in body} == {"Nov 2026"} and {r[8] for r in body} == {"Reduction pending"}
+    assert rows[-1][7] == 33000.0
+    about = dict((r[0], r[1]) for r in wb["About this export"].iter_rows(values_only=True) if r[0])
+    assert about["Showing"] == "settled in Nov 2026, reduction pending"
+
+    csv_resp = client.get("/export/settlement-reductions/csv?year=2026&f.state=FL")
+    text = csv_resp.data.decode("utf-8-sig")
+    assert text.splitlines()[0].startswith("Firm,Client,Matter #") and len(text.strip().splitlines()) == 2
+    assert client.get("/export/settlement-reductions/pdf").status_code == 404
+
+
+def test_export_neutralises_formulas(service):
+    from services.settlement_export import SettlementExporter
+    c = case("f", settlement_amount=1.0, settlement_date=date(2026, 5, 1), client_status="=HYPERLINK(\"x\")")
+    rows = service.build([c], 2026)["cases"]
+    out = SettlementExporter().render("csv", rows, []).decode("utf-8-sig")
+    assert "'=HYPERLINK" in out

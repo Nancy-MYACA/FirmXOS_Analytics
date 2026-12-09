@@ -19,6 +19,7 @@
 {% block content %}
 <div class="sr" id="srRoot"
      data-src="{{ url_for('settlement.data') }}"
+     data-export="{{ url_for('settlement.export', fmt='__fmt__') }}"
      data-login="{{ url_for('auth.login', next=url_for('settlement.index')) }}">
 
   <div class="sr-controls card">
@@ -32,6 +33,10 @@
     </div>
     <div class="sr-facets" id="srFacets"></div>
     <button type="button" class="btn-link sr-clear" id="srClear" hidden>Clear filters</button>
+    <a class="btn-secondary btn--sm sr-export-all" id="srExportAll" href="#" title="Every settled case in the year, with the filters above">
+      <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      <span>Export year (Excel)</span>
+    </a>
     <div class="sr-control sr-control--end">
       <span class="sr-control__label">Show</span>
       <div class="sr-toggle" id="srMeasure" role="group" aria-label="Measure">
@@ -87,7 +92,11 @@
     <section class="card sr-card" id="srDrill" hidden>
       <div class="sr-card__head">
         <h2 class="sr-card__title" id="srDrillTitle">Cases</h2>
-        <button type="button" class="btn-secondary btn--sm" id="srDrillClose">Close</button>
+        <div class="sr-drill-actions">
+          <a class="btn-secondary btn--sm" id="srDrillXlsx" href="#">Export Excel</a>
+          <a class="btn-secondary btn--sm" id="srDrillCsv" href="#">Export CSV</a>
+          <button type="button" class="btn-secondary btn--sm" id="srDrillClose">Close</button>
+        </div>
       </div>
       <div class="sr-table-wrap"><table class="sr-table sr-cases" id="srDrillTable"></table></div>
     </section>

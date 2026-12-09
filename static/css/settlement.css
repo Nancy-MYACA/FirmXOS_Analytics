@@ -23,6 +23,9 @@
 .sr-clear { align-self: center; margin-top: 16px; }
 .sr-clear[hidden] { display: none; }
 .sr-control--end { margin-left: auto; }
+.sr-export-all { align-self: flex-end; text-decoration: none; }
+.sr-drill-actions { display: flex; gap: 6px; }
+.sr-drill-actions a { text-decoration: none; }
 .sr-toggle__btn {
   background: var(--input-bg); color: var(--text); border: 1px solid var(--border); border-radius: 999px;
   padding: 5px 12px; font-size: 0.8rem; cursor: pointer; transition: var(--transition);

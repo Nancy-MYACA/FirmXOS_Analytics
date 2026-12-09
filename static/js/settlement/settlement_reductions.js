@@ -23,7 +23,8 @@ import { MultiSelect } from "../dashboard/multiselect.js";
     status: $("srStatus"), drill: $("srDrill"), drillTitle: $("srDrillTitle"), drillTable: $("srDrillTable"),
     drillClose: $("srDrillClose"), qualityWrap: $("srQualityWrap"), quality: $("srQuality"),
     tooltip: $("srTooltip"), refresh: $("srRefresh"), freshness: $("srFreshness"),
-    facets: $("srFacets"), clear: $("srClear")
+    facets: $("srFacets"), clear: $("srClear"),
+    drillXlsx: $("srDrillXlsx"), drillCsv: $("srDrillCsv"), allXlsx: $("srExportAll")
   };
   var state = { year: null, firms: [], facets: {}, measure: "cases", data: null };
   var pickers = {};   // filter key -> MultiSelect (built once, options refreshed on each load)
@@ -131,6 +132,7 @@ import { MultiSelect } from "../dashboard/multiselect.js";
     renderMatrix(r);
     renderStatuses(r);
     renderQuality(r);
+    els.allXlsx.href = exportUrl("xlsx", {});
     els.drill.hidden = true;
   }
 
@@ -238,7 +240,7 @@ import { MultiSelect } from "../dashboard/multiselect.js";
           money(m[k].amount) + " settled"]);
         seg.addEventListener("click", function () {
           drill(m.label + " settlements — " + STATE_LABEL[k],
-            function (c) { return c.month === m.key && c.state === k; });
+            { month: m.key, rstate: k });
         });
         plot.appendChild(seg);
       });
@@ -250,11 +252,11 @@ import { MultiSelect } from "../dashboard/multiselect.js";
     });
   }
 
-  function cellButton(bucket, title, filterFn) {
+  function cellButton(bucket, title, sel) {
     var b = el("button", "sr-cell", fmt(pick(bucket)));
     b.type = "button";
     b.appendChild(el("span", "sr-cell__amt", state.measure === "amount" ? count(bucket.cases) + " cases" : moneyShort(bucket.amount)));
-    b.addEventListener("click", function () { drill(title, filterFn); });
+    b.addEventListener("click", function () { drill(title, sel); });
     return b;
   }
 
@@ -286,7 +288,7 @@ import { MultiSelect } from "../dashboard/multiselect.js";
       tr.appendChild(el("td", null, m.label));
       var settledTd = el("td");
       if (m.cases) settledTd.appendChild(cellButton(m, m.label + " settlements — all",
-        function (c) { return c.month === m.key; }));
+        { month: m.key }));
       else settledTd.textContent = "—";
       tr.appendChild(settledTd);
       cols.forEach(function (c, i) {
@@ -297,7 +299,7 @@ import { MultiSelect } from "../dashboard/multiselect.js";
           td.style.backgroundColor = "rgba(var(--sr-done-rgb), " + (0.12 + 0.5 * pick(b) / (maxCell || 1)).toFixed(2) + ")";
           if (c.key === m.key) td.className += " sr-diag";
           td.appendChild(cellButton(b, m.label + " settlements — reductions completed in " + c.label,
-            function (x) { return x.month === m.key && x.complete_month === c.key; }));
+            { month: m.key, complete_month: c.key }));
           colTotals[c.key] = colTotals[c.key] || { cases: 0, amount: 0 };
           colTotals[c.key].cases += b.cases; colTotals[c.key].amount += b.amount;
         } else if (c.key !== "earlier" && c.key < m.key) {
@@ -307,11 +309,11 @@ import { MultiSelect } from "../dashboard/multiselect.js";
       });
       var und = el("td", "sr-sep");
       if (m.undated.cases) und.appendChild(cellButton(m.undated, m.label + " settlements — complete, date not recorded",
-        function (x) { return x.month === m.key && x.state === "undated"; }));
+        { month: m.key, rstate: "undated" }));
       tr.appendChild(und);
       var pen = el("td");
       if (m.pending.cases) pen.appendChild(cellButton(m.pending, m.label + " settlements — reduction pending",
-        function (x) { return x.month === m.key && x.state === "pending"; }));
+        { month: m.key, rstate: "pending" }));
       tr.appendChild(pen);
       var pct = el("td");
       if (m.pct_complete !== null) {
@@ -380,7 +382,7 @@ import { MultiSelect } from "../dashboard/multiselect.js";
           var b = el("button", "sr-cell", count(n));
           b.type = "button";
           b.addEventListener("click", function () {
-            drill(m.label + " settlements — " + s.status, function (c) { return c.month === m.key && (c.status || "(Blank)") === s.status; });
+            drill(m.label + " settlements — " + s.status, { month: m.key, status: s.status });
           });
           td.appendChild(b);
         }
@@ -390,7 +392,7 @@ import { MultiSelect } from "../dashboard/multiselect.js";
       var tb = el("button", "sr-cell", count(s.cases));
       tb.type = "button";
       tb.addEventListener("click", function () {
-        drill(r.year + " settlements — " + s.status, function (c) { return (c.status || "(Blank)") === s.status; });
+        drill(r.year + " settlements — " + s.status, { status: s.status });
       });
       tot.appendChild(tb);
       tr.appendChild(tot);
@@ -407,8 +409,26 @@ import { MultiSelect } from "../dashboard/multiselect.js";
   }
 
   // ── Drill-down ────────────────────────────────────────────────────────────
-  function drill(title, filterFn) {
-    var rows = state.data.report.cases.filter(filterFn);
+  // A drill selection is plain data ({month, rstate, complete_month, status}) so the same
+  // selection can be sent to the server for the Excel / CSV export of exactly these rows.
+  function matches(c, sel) {
+    return (!sel.month || c.month === sel.month) &&
+      (!sel.rstate || c.state === sel.rstate) &&
+      (!sel.complete_month || c.complete_month === sel.complete_month) &&
+      (!sel.status || (c.status || "(Blank)") === sel.status);
+  }
+
+  function exportUrl(fmt, sel) {
+    var p = new URLSearchParams(query(false).split("?")[1]);
+    Object.keys(sel || {}).forEach(function (k) { if (sel[k]) p.set("sel." + k, sel[k]); });
+    return root.dataset.export.replace("__fmt__", fmt) + "?" + p.toString();
+  }
+
+  function drill(title, sel) {
+    state.drillSel = sel;
+    var rows = state.data.report.cases.filter(function (c) { return matches(c, sel); });
+    els.drillXlsx.href = exportUrl("xlsx", sel);
+    els.drillCsv.href = exportUrl("csv", sel);
     var total = rows.reduce(function (s, c) { return s + c.amount; }, 0);
     els.drillTitle.textContent = title + " (" + count(rows.length) + " · " + money(total) + ")";
     var t = els.drillTable;
@@ -431,7 +451,7 @@ import { MultiSelect } from "../dashboard/multiselect.js";
       tr.appendChild(el("td", null, c.completed_on ? usDate(c.completed_on) : (c.state === "undated" ? "Yes (no date)" : "—")));
       tr.appendChild(el("td", null, c.status));
       tr.appendChild(el("td", null, c.case_manager));
-      tr.appendChild(el("td", null, c.state));
+      tr.appendChild(el("td", null, c.accident_state));
       tr.appendChild(el("td", null, c.specialist));
       var linkTd = el("td");
       if (/^https:\/\//.test(c.url)) {

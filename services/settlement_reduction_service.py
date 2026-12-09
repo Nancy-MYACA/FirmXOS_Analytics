@@ -203,7 +203,10 @@ class SettlementReductionService:
         items = [{"value": v, "label": v, "count": n} for v, n in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))]
         if blank:
             items.append({"value": BLANK, "label": BLANK_LABEL, "count": blank})
-        return {"key": column_key, "label": dict(self._spec.filter_labels).get(column_key, column.label), "options": items}
+        return {"key": column_key, "label": self.filter_label(column_key), "options": items}
+
+    def filter_label(self, column_key: str) -> str:
+        return dict(self._spec.filter_labels).get(column_key) or self._catalog.get(column_key).label
 
     # ── Per case ────────────────────────────────────────────────────────────
     def _state(self, case: Case) -> tuple[str, Optional[date], str]:
@@ -353,7 +356,7 @@ class SettlementReductionService:
             "status": m.status,
             "specialist": str(case.get("reduction_specialist") or ""),
             "case_manager": str(case.get("case_manager") or ""),
-            "state": str(case.get("state") or ""),
+            "accident_state": str(case.get("state") or ""),   # "state" is the reduction state above
         }
 
     def _first_stamp(self, cases: Iterable[Case]) -> Optional[str]:
