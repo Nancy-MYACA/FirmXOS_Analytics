@@ -1,0 +1,31 @@
+{
+  "_comment": [
+    "Settlement and Reductions tab. Column keys come from columns.json.",
+    "parts: the amounts that make up 'settled' — each counts in the month of its OWN date",
+    "  (same rule as the Cases Overview money cards). A case belongs to every month one of its",
+    "  parts is dated in; its amount for that month is only the parts dated in that month.",
+    "complete_date_column: when reductions finished (earliest 'Reductions Complete …' stamp in GHL).",
+    "complete_statuses: Client / File Status values that mean reductions are done. A case in one of",
+    "  these with no stamp counts as 'Complete — date not recorded' (GHL only started stamping",
+    "  these dates on 2026-10-08, so older completions have no date). Matching ignores case/spaces.",
+    "  'Pending checks to be disbursed' (Zentory) = Reductions Completed - Payment Processing (Nancy, 2026-12-09).",
+    "filters: extra multi-select filters on the tab (multi-filter columns from columns.json). Each list",
+    "  shows the cases settled in the chosen year, narrowed by the OTHER filters (not by itself)."
+  ],
+  "filters": ["case_manager", "state"],
+  "filter_labels": {"state": "Accident State"},
+  "status_column": "client_status",
+  "complete_date_column": "reduction_complete_date",
+  "complete_statuses": [
+    "Reductions Complete - Case Closed",
+    "Reductions Complete - Clinic Payments Pending",
+    "Reductions Complete - Pending Client Signature",
+    "Reductions Completed - Payment Processing",
+    "Reductions Complete - Pending Release/Check",
+    "Pending checks to be disbursed"
+  ],
+  "parts": [
+    {"column": "settlement_amount", "date": "settlement_date", "label": "Settlement"},
+    {"column": "um_settlement_amount", "date": "um_settlement_date", "label": "UM"}
+  ]
+}

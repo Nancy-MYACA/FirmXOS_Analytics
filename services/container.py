@@ -38,6 +38,7 @@ from services.intake.contact_cache import CachedContactSource
 from services.intake.new_leads_service import NewLeadsService
 from services.intake.pipeline_stage_service import PipelineStageService
 from services.presenter import CasePresenter
+from services.settlement_reduction_service import SettlementReductionService, SettlementReductionSpec
 from services.summary_service import SummaryService, SummarySpec
 from services.table_service import TableService
 
@@ -60,6 +61,7 @@ class Container:
     users: AppUserRepository
     new_leads: NewLeadsService
     pipeline_stages: PipelineStageService
+    settlement_reductions: SettlementReductionService
 
 
 def build_container(config, source: CaseSource | None = None, firms: FirmRegistry | None = None,
@@ -112,6 +114,8 @@ def build_container(config, source: CaseSource | None = None, firms: FirmRegistr
         users=users,
         new_leads=new_leads,
         pipeline_stages=pipeline_stages,
+        settlement_reductions=SettlementReductionService(
+            catalog, SettlementReductionSpec.from_file(Path(config["SETTLEMENT_REDUCTIONS_FILE"]), catalog), presenter),
     )
 
 

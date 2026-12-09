@@ -15,7 +15,9 @@
     "max: (number columns) values above it are treated as typos and counted in Data Quality.",
     "date_groups: one date filter over several date columns — a case matches when ANY of them is in",
     "  the range (e.g. settled this month by the main settlement OR by UM).",
-    "pinned: stays visible on every tab so each row is identifiable."
+    "pinned: stays visible on every tab so each row is identifiable.",
+    "combine 'earliest' (date fields only): read every listed field and keep the earliest date — GHL",
+    "  stamps a date per 'Reductions Complete …' status, so the first stamp is when reductions finished."
   ],
   "date_groups": [
     {"key": "any_settlement_date", "label": "Settlement or UM Date", "section": "settlement",
@@ -118,6 +120,18 @@
         {"key": "um_settlement_amount", "label": "UM Amount", "type": "money", "filter": "presence", "source": {"kind": "field", "fields": ["UM Settlement Amount"]}},
         {"key": "um_settlement_date", "label": "UM Date", "type": "date", "filter": "range", "source": {"kind": "field", "fields": ["UM Settlement Date"]}},
         {"key": "total_settlement_amount", "label": "Total Amount", "type": "money", "filter": "presence", "source": {"kind": "field", "fields": ["Total Settlement Amount"]}}
+      ]
+    },
+    {
+      "key": "reductions",
+      "label": "Reductions",
+      "columns": [
+        {"key": "reduction_complete_date", "label": "Reduction Complete Date", "type": "date", "filter": "range",
+         "source": {"kind": "field", "combine": "earliest", "fields": [
+           "Reductions Complete - Case Closed", "Reductions Completed - Payment Processing",
+           "Reductions Complete - Pending Client Signature", "Reductions Complete - Pending Release/Check",
+           "Reductions Complete - Clinic Payments Pending", "Pending checks to be disbursed"]}},
+        {"key": "reduction_specialist", "label": "Reduction Specialist", "type": "category", "filter": "multi", "source": {"kind": "field", "fields": ["Reduction Specialist"]}}
       ]
     }
   ]

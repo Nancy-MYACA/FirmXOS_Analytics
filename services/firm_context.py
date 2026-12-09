@@ -74,8 +74,8 @@ class FirmContextBuilder:
                 for match in sorted(matches, key=lambda f: 0 if f.get("dataType") in _OPTION_TYPES else 1):
                     if match.get("id") and match["id"] not in ids:
                         ids.append(match["id"])
-                if ids:
-                    break
+                if ids and not column.source.combine:
+                    break   # first name that exists wins (combine columns read them all)
             if ids:
                 ctx.field_ids[column.key] = tuple(ids)
             else:

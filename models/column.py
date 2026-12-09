@@ -16,6 +16,7 @@ from typing import Iterable, Optional
 COLUMN_TYPES = frozenset({"text", "longtext", "category", "date", "money", "number", "pipeline"})
 SOURCE_KINDS = frozenset({"firm", "contact_name", "owner", "field", "pipeline", "none"})
 FILTER_KINDS = frozenset({"multi", "range", "presence"})
+COMBINE_RULES = frozenset({"earliest"})
 
 
 class CatalogError(ValueError):
@@ -28,6 +29,9 @@ class ColumnSource:
     fields: tuple[str, ...] = ()
     pipeline: Optional[str] = None
     stage: Optional[str] = None
+    # "earliest": read EVERY listed field (not just the first that exists) and keep the
+    # earliest date. Used for Reduction Complete Date, which GHL stamps per status.
+    combine: Optional[str] = None
 
     @property
     def is_mapped(self) -> bool:
@@ -146,6 +150,9 @@ class ColumnCatalog:
             raise CatalogError(f"Column {key!r}: source.fields is required for kind 'field'")
         if kind == "pipeline" and not src.get("pipeline"):
             raise CatalogError(f"Column {key!r}: source.pipeline regex is required for kind 'pipeline'")
+        combine = src.get("combine")
+        if combine is not None and (combine not in COMBINE_RULES or kind != "field" or ctype != "date"):
+            raise CatalogError(f"Column {key!r}: combine {combine!r} needs a date column of kind 'field'")
         if filt == "range" and ctype != "date":
             raise CatalogError(f"Column {key!r}: range filters are only supported on date columns")
 
@@ -164,6 +171,7 @@ class ColumnCatalog:
                 fields=tuple(src.get("fields") or ()),
                 pipeline=src.get("pipeline"),
                 stage=src.get("stage"),
+                combine=combine,
             ),
             filter=filt,
             pinned=bool(raw.get("pinned")),

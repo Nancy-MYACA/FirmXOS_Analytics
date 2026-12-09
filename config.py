@@ -61,6 +61,8 @@ class Config:
     COLUMNS_FILE: Path = BASE_DIR / "mappings" / "columns.json"
     FIRMS_FILE: Path = BASE_DIR / "mappings" / "firms.json"
     SUMMARY_FILE: Path = BASE_DIR / "mappings" / "summary.json"
+    # Settlement and Reductions tab: amount parts + which statuses mean "reductions complete".
+    SETTLEMENT_REDUCTIONS_FILE: Path = BASE_DIR / "mappings" / "settlement_reductions.json"
     # Referral-source rollups for the New Leads tab (same file as FirmXos Data Tracking's).
     REFERRAL_ALIASES_FILE: Path = BASE_DIR / "mappings" / "referral_source_aliases.json"
 

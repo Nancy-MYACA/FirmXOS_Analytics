@@ -97,6 +97,29 @@ the top values. It contains no client names, no matter numbers and no keys.
 * The link itself is the secret: anyone who has it can get a Clio token. Use a long random
   `auth` value on the broker, and change it if it was ever shared or shown.
 
+## Settlement & Reductions tab
+
+Left menu → **Settlement & Reductions** (`/settlement-reductions`). Uses the same cached cases as
+Cases Overview (no extra GHL/Clio calls). Rules live in `mappings/settlement_reductions.json`.
+
+- **Settled in a month** = Settlement (Actual Settlement, by Settlement/Tendered Date) + UM (by UM
+  Date), each amount in the month of its own date — the same numbers as Cases Overview's
+  "Settlement or UM Date" filter + Total Amount card (checked live: Nov 2026 = 68 cases, $2,180,952.65).
+- **Reduction Complete Date** (new column, Reductions section) = the earliest of GHL's
+  "Reductions Complete – …" / "Reductions Completed – Payment Processing" date stamps
+  (`combine: "earliest"` in columns.json).
+- **Reduction state** of each settled case: *complete* (has that date) · *complete, date not recorded*
+  (Client / File Status is one of `complete_statuses`, incl. Zentory's "Pending checks to be
+  disbursed", but no stamp) · *pending* (everything else).
+- GHL only began stamping these dates on **2026-10-08**, so completions before then have no month.
+- Page: KPIs, a stacked column per settlement month, the settle-month × completion-month matrix,
+  status counts by month, and a click-through case list (links to GHL / Clio). Filters: Year, Firm,
+  Case Manager and Accident State (pick one or many, same picker as Cases Overview; `filters` in the
+  JSON). Each list shows the year's settled cases narrowed by the other filters. Cases / Amount toggle.
+- Code: `services/settlement_reduction_service.py`, `controllers/settlement.py`,
+  `templates/settlement/`, `static/css/settlement.css`, `static/js/settlement/`,
+  tests in `tests/test_settlement_reductions.py`.
+
 ## Read-only guarantee
 
 The dashboard **cannot change anything in GHL or Clio**. The GHL client in

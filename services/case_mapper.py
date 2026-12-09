@@ -13,7 +13,7 @@ from typing import Any, Callable
 from models.case import Case, StageRef
 from models.column import ColumnCatalog, ColumnDef
 from services.firm_context import FirmContext
-from services.value_parsers import clean_text, parser_for
+from services.value_parsers import ParsedValue, clean_text, parser_for
 
 
 @dataclass(frozen=True)
@@ -55,7 +55,10 @@ class CaseMapper:
             if column.type == "pipeline":
                 case.values[column.key] = self._pipeline_stages(contact, ctx, column)
                 continue
-            parsed = self._parsers[column.key].parse(self._readers[column.source.kind](contact, ctx, column))
+            if column.source.combine == "earliest":
+                parsed = self._earliest(contact, ctx, column)
+            else:
+                parsed = self._parsers[column.key].parse(self._readers[column.source.kind](contact, ctx, column))
             case.values[column.key] = parsed.value
             if parsed.issue:
                 case.issues.add(f"{parsed.issue}:{column.key}")
@@ -75,6 +78,22 @@ class CaseMapper:
             if value not in (None, "", []):
                 return value
         return None
+
+    def _earliest(self, contact: ContactView, ctx: FirmContext, column: ColumnDef) -> ParsedValue:
+        """Earliest valid date across every mapped field (e.g. the first 'Reductions Complete …' stamp).
+        Flagged only when there were values and none of them was a readable date."""
+        parser = self._parsers[column.key]
+        dates, issue = [], None
+        for field_id in ctx.field_ids.get(column.key, ()):
+            raw = contact.fields.get(field_id)
+            if raw in (None, "", []):
+                continue
+            parsed = parser.parse(raw)
+            if parsed.value is not None:
+                dates.append(parsed.value)
+            else:
+                issue = issue or parsed.issue
+        return ParsedValue(min(dates)) if dates else ParsedValue(None, issue)
 
     @staticmethod
     def _pipeline_stages(contact: ContactView, ctx: FirmContext, column: ColumnDef) -> tuple[StageRef, ...]:

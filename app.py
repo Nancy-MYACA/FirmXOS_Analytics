@@ -83,8 +83,9 @@ def _register_blueprints(app: Flask) -> None:
     from controllers.dashboard import dashboard_bp
     from controllers.export import export_bp
     from controllers.intake import intake_bp
+    from controllers.settlement import settlement_bp
 
-    for bp in (auth_bp, dashboard_bp, api_bp, export_bp, intake_bp):
+    for bp in (auth_bp, dashboard_bp, api_bp, export_bp, intake_bp, settlement_bp):
         app.register_blueprint(bp)
 
 

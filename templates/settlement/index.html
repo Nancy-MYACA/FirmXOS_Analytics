@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+
+{% block title %}Settlement &amp; Reductions — {{ app_name }}{% endblock %}
+{% block page_title %}Settlement &amp; Reductions{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/settlement.css') }}">
+{% endblock %}
+
+{% block topbar_actions %}
+<span class="freshness" id="srFreshness" aria-live="polite">Loading…</span>
+<button type="button" class="btn-secondary btn--sm" id="srRefresh" title="Read GHL and Clio again now">
+  <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+  <span>Refresh</span>
+</button>
+{% endblock %}
+
+{% block content %}
+<div class="sr" id="srRoot"
+     data-src="{{ url_for('settlement.data') }}"
+     data-login="{{ url_for('auth.login', next=url_for('settlement.index')) }}">
+
+  <div class="sr-controls card">
+    <label class="sr-control">
+      <span class="sr-control__label">Year</span>
+      <select id="srYear" class="form-select filter-select--sm" aria-label="Year"></select>
+    </label>
+    <div class="sr-control">
+      <span class="sr-control__label">Firm</span>
+      <div class="sr-toggle" id="srFirms" role="group" aria-label="Firms"></div>
+    </div>
+    <div class="sr-facets" id="srFacets"></div>
+    <button type="button" class="btn-link sr-clear" id="srClear" hidden>Clear filters</button>
+    <div class="sr-control sr-control--end">
+      <span class="sr-control__label">Show</span>
+      <div class="sr-toggle" id="srMeasure" role="group" aria-label="Measure">
+        <button type="button" class="sr-toggle__btn is-on" data-measure="cases" aria-pressed="true">Cases</button>
+        <button type="button" class="sr-toggle__btn" data-measure="amount" aria-pressed="false">Amount ($)</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="loading-panel" id="srLoading">
+    <div class="spinner" aria-hidden="true"></div>
+    <div>
+      <strong>Loading cases from GHL and Clio…</strong>
+      <p class="text-muted">Uses the same data as Cases Overview. The first load can take up to a minute; after that it is instant.</p>
+    </div>
+  </div>
+  <div class="error-panel" id="srError" hidden></div>
+
+  <div id="srBody" hidden>
+    <p class="sr-note" id="srNote"></p>
+
+    <div class="kpi-grid sr-kpis" id="srKpis"></div>
+
+    <section class="card sr-card">
+      <div class="sr-card__head">
+        <h2 class="sr-card__title">Settled each month, and where those cases are now</h2>
+        <ul class="sr-legend" aria-label="Legend">
+          <li><span class="sr-swatch sr-swatch--dated"></span>Reduction complete</li>
+          <li><span class="sr-swatch sr-swatch--undated"></span>Complete, date not recorded</li>
+          <li><span class="sr-swatch sr-swatch--pending"></span>Reduction pending</li>
+        </ul>
+      </div>
+      <p class="sr-hint">Each bar is a settlement month. Click a colour to list those cases.</p>
+      <div class="sr-chart" id="srChart" role="img" aria-label="Settled cases per month split by reduction status"></div>
+    </section>
+
+    <section class="card sr-card">
+      <div class="sr-card__head">
+        <h2 class="sr-card__title">When each month's settlements finished reductions</h2>
+      </div>
+      <p class="sr-hint">Rows are the month the case settled (Settlement or UM date). Columns are the month reductions were completed. Click any number to list the cases.</p>
+      <div class="sr-table-wrap"><table class="sr-table sr-matrix" id="srMatrix"></table></div>
+    </section>
+
+    <section class="card sr-card">
+      <div class="sr-card__head">
+        <h2 class="sr-card__title">Client / File Status of the settled cases</h2>
+      </div>
+      <p class="sr-hint">Current status in GHL (File Status in Clio), by settlement month. Statuses marked <span class="sr-badge sr-badge--done">Complete</span> count as reduction complete.</p>
+      <div class="sr-table-wrap"><table class="sr-table sr-status" id="srStatus"></table></div>
+    </section>
+
+    <section class="card sr-card" id="srDrill" hidden>
+      <div class="sr-card__head">
+        <h2 class="sr-card__title" id="srDrillTitle">Cases</h2>
+        <button type="button" class="btn-secondary btn--sm" id="srDrillClose">Close</button>
+      </div>
+      <div class="sr-table-wrap"><table class="sr-table sr-cases" id="srDrillTable"></table></div>
+    </section>
+
+    <section class="sr-quality" id="srQualityWrap" hidden>
+      <h2 class="sr-card__title">Data quality</h2>
+      <ul id="srQuality"></ul>
+    </section>
+  </div>
+  <div class="sr-tooltip" id="srTooltip" role="tooltip" hidden></div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script type="module" src="{{ url_for('static', filename='js/settlement/settlement_reductions.js') }}"></script>
+{% endblock %}

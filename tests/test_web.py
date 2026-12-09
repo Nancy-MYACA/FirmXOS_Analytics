@@ -19,7 +19,7 @@ def test_page_and_security_headers(client):
 def test_meta_and_options(client):
     meta = client.get("/api/meta").get_json()
     assert [s["label"] for s in meta["sections"]] == [
-        "General", "Responsables", "Limits / Liability", "Treatment", "Credit", "Pipelines", "Settlement / Tender"]
+        "General", "Responsables", "Limits / Liability", "Treatment", "Credit", "Pipelines", "Settlement / Tender", "Reductions"]
     assert meta["columns"]["credit_due_date"]["mapped"] is False
     assert meta["date_groups"][0]["key"] == "any_settlement_date"
     opts = client.get("/api/options").get_json()
