@@ -4,6 +4,8 @@
  * Loads /api/settlement-reductions (same cached cases as Cases Overview) and draws:
  *   KPIs · a stacked column per settlement month (complete / complete, no date / pending)
  *   · the settle-month × reduction-complete-month matrix · status counts · a drill-down list.
+ * Every number opens its client list at the bottom (with Excel / CSV export), the KPI cards
+ * included — their lists have one row per case (sel.once) so they match the card's count.
  * Everything is built with DOM methods and textContent (no HTML strings), so client
  * names can never inject markup. Sizes are set through element.style (allowed by the CSP).
  * Case Manager / State use the same MultiSelect as Cases Overview (pick one or many; it
@@ -197,11 +199,18 @@ import { MultiSelect } from "../dashboard/multiselect.js";
       : "";
   }
 
-  function kpi(cls, title, value, sub) {
-    var card = el("div", "kpi " + cls);
+  // A KPI card; with `onOpen` it becomes a button that opens its client list below.
+  function kpi(cls, title, value, sub, onOpen) {
+    var card = el(onOpen ? "button" : "div", "kpi " + cls + (onOpen ? " sr-kpi--link" : ""));
+    if (onOpen) {
+      card.type = "button";
+      card.title = "Show these clients below";
+      card.addEventListener("click", onOpen);
+    }
     card.appendChild(el("div", "kpi__title", title));
     card.appendChild(el("div", "kpi__value", value));
     if (sub) card.appendChild(el("div", "kpi__sub", sub));
+    if (onOpen) card.appendChild(el("div", "sr-kpi__hint", "View list ↓"));
     return card;
   }
 
@@ -209,14 +218,21 @@ import { MultiSelect } from "../dashboard/multiselect.js";
     var t = r.totals;
     els.kpis.textContent = "";
     var partText = r.parts.map(function (p) { return p + " " + money(t.parts[p]); }).join(" · ");
-    els.kpis.appendChild(kpi("kpi--info", "Settled in " + r.year, money(t.amount), count(t.cases) + " cases · " + partText));
+    var open = function (title, sel) {
+      return t.cases ? function () { drill(title, Object.assign({ once: "1" }, sel)); } : null;
+    };
+    els.kpis.appendChild(kpi("kpi--info", "Settled in " + r.year, money(t.amount), count(t.cases) + " cases · " + partText,
+      open("Settled in " + r.year + " — all cases", {})));
     els.kpis.appendChild(kpi("kpi--done", "Reduction complete", count(t.complete.cases),
       (t.pct_complete === null ? "" : t.pct_complete + "% of cases · ") + money(t.complete.amount) +
-      " · " + count(t.dated.cases) + " with a date, " + count(t.undated.cases) + " without"));
-    els.kpis.appendChild(kpi("kpi--pending", "Reduction pending", count(t.pending.cases), money(t.pending.amount) + " settled, not yet through reductions"));
+      " · " + count(t.dated.cases) + " with a date, " + count(t.undated.cases) + " without",
+      t.complete.cases ? open("Settled in " + r.year + " — reduction complete", { rstate: "complete" }) : null));
+    els.kpis.appendChild(kpi("kpi--pending", "Reduction pending", count(t.pending.cases), money(t.pending.amount) + " settled, not yet through reductions",
+      t.pending.cases ? open("Settled in " + r.year + " — reduction pending", { rstate: "pending" }) : null));
     els.kpis.appendChild(kpi("kpi--info", "Median days to complete",
       t.median_days === null ? "—" : String(Math.round(t.median_days)),
-      "From settlement date to Reduction Complete Date (cases with both dates)"));
+      "From settlement date to Reduction Complete Date (cases with both dates)",
+      t.dated.cases ? open("Settled in " + r.year + " — reduction complete with a date", { rstate: "dated" }) : null));
   }
 
   function renderChart(r) {
@@ -411,11 +427,30 @@ import { MultiSelect } from "../dashboard/multiselect.js";
   // ── Drill-down ────────────────────────────────────────────────────────────
   // A drill selection is plain data ({month, rstate, complete_month, status}) so the same
   // selection can be sent to the server for the Excel / CSV export of exactly these rows.
+  var RSTATE_GROUPS = { complete: ["dated", "undated"] };   // same as the server's Selection
   function matches(c, sel) {
     return (!sel.month || c.month === sel.month) &&
-      (!sel.rstate || c.state === sel.rstate) &&
+      (!sel.rstate || (RSTATE_GROUPS[sel.rstate] || [sel.rstate]).indexOf(c.state) >= 0) &&
       (!sel.complete_month || c.complete_month === sel.complete_month) &&
       (!sel.status || (c.status || "(Blank)") === sel.status);
+  }
+
+  // One row per case (KPI cards): amounts added up, dated by the first settlement.
+  // Mirrors merge_per_case() in services/settlement_export.py, so the export matches the list.
+  function mergePerCase(rows) {
+    var byKey = {}, out = [];
+    rows.forEach(function (c) {
+      var key = c.firm + "|" + c.id, m = byKey[key];
+      if (!m) {
+        m = byKey[key] = Object.assign({}, c, { parts: Object.assign({}, c.parts) });
+        out.push(m);
+        return;
+      }
+      if (c.settled_on < m.settled_on) { m.month = c.month; m.settled_on = c.settled_on; m.complete_month = c.complete_month; }
+      m.amount += c.amount;
+      Object.keys(c.parts).forEach(function (k) { m.parts[k] = (m.parts[k] || 0) + c.parts[k]; });
+    });
+    return out;
   }
 
   function exportUrl(fmt, sel) {
@@ -427,10 +462,11 @@ import { MultiSelect } from "../dashboard/multiselect.js";
   function drill(title, sel) {
     state.drillSel = sel;
     var rows = state.data.report.cases.filter(function (c) { return matches(c, sel); });
+    if (sel.once) rows = mergePerCase(rows);
     els.drillXlsx.href = exportUrl("xlsx", sel);
     els.drillCsv.href = exportUrl("csv", sel);
     var total = rows.reduce(function (s, c) { return s + c.amount; }, 0);
-    els.drillTitle.textContent = title + " (" + count(rows.length) + " · " + money(total) + ")";
+    els.drillTitle.textContent = title + " (" + count(rows.length) + (sel.once ? " cases" : "") + " · " + money(total) + ")";
     var t = els.drillTable;
     t.textContent = "";
     var thead = el("thead"), hr = el("tr");

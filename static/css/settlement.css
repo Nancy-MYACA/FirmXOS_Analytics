@@ -43,6 +43,13 @@
 .sr-kpis .kpi--pending { border-top-color: var(--sr-pending); }
 .sr-kpis .kpi--info { border-top-color: var(--text-muted); }
 .sr-kpis .kpi__value { font-size: 2rem; }
+/* KPI cards that open their client list (buttons styled as cards). */
+.sr-kpis .sr-kpi--link { font: inherit; color: inherit; text-align: left; cursor: pointer; width: 100%;
+  transition: border-color .15s ease, transform .15s ease, box-shadow .15s ease; }
+.sr-kpis .sr-kpi--link:hover { transform: translateY(-1px); box-shadow: 0 4px 14px rgba(0, 0, 0, .18); }
+.sr-kpis .sr-kpi--link:focus-visible { outline: 2px solid var(--sr-done); outline-offset: 2px; }
+.sr-kpi__hint { margin-top: auto; padding-top: 6px; font-size: 0.72rem; font-weight: 600; color: var(--text-muted); }
+.sr-kpis .sr-kpi--link:hover .sr-kpi__hint { color: inherit; }
 
 /* ── Cards ── */
 .sr-card { padding: 16px 18px; }

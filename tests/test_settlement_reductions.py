@@ -226,3 +226,31 @@ def test_export_neutralises_formulas(service):
     rows = service.build([c], 2026)["cases"]
     out = SettlementExporter().render("csv", rows, []).decode("utf-8-sig")
     assert "'=HYPERLINK" in out
+
+
+# ── KPI-card lists: one row per case, "complete" = with or without a date ────────
+def test_kpi_selection_merges_each_case_into_one_row():
+    from services.settlement_export import Selection, merge_per_case
+
+    rows = [
+        {"firm": "DTL", "id": "1", "month": "2026-05", "settled_on": "2026-05-10", "amount": 2000.0,
+         "parts": {"UM": 2000.0}, "state": "pending", "complete_month": None, "status": "X"},
+        {"firm": "DTL", "id": "1", "month": "2026-03", "settled_on": "2026-03-02", "amount": 10000.0,
+         "parts": {"Settlement": 10000.0}, "state": "pending", "complete_month": None, "status": "X"},
+        {"firm": "Zentory", "id": "1", "month": "2026-03", "settled_on": "2026-03-09", "amount": 500.0,
+         "parts": {"Settlement": 500.0}, "state": "undated", "complete_month": None, "status": "Y"},
+        {"firm": "DTL", "id": "2", "month": "2026-04", "settled_on": "2026-04-01", "amount": 700.0,
+         "parts": {"Settlement": 700.0}, "state": "dated", "complete_month": "2026-04", "status": "Z"},
+    ]
+    pending = Selection.from_args({"sel.rstate": "pending", "sel.once": "1"}).apply(rows)
+    assert len(pending) == 1 and pending[0]["amount"] == 12000.0
+    assert pending[0]["parts"] == {"UM": 2000.0, "Settlement": 10000.0}
+    assert pending[0]["month"] == "2026-03" and pending[0]["settled_on"] == "2026-03-02"
+    assert rows[0]["amount"] == 2000.0                     # the report's rows are not changed
+    complete = Selection.from_args({"sel.rstate": "complete", "sel.once": "1"}).apply(rows)
+    assert sorted((r["firm"], r["state"]) for r in complete) == [("DTL", "dated"), ("Zentory", "undated")]
+    per_month = Selection.from_args({"sel.rstate": "pending"}).apply(rows)
+    assert len(per_month) == 2                              # chart/table cells keep one row per month
+    assert len(merge_per_case(rows)) == 3
+    assert "one row per case" in Selection.from_args({"sel.once": "1"}).describe()
+    assert Selection.from_args({"sel.rstate": "bogus"}).rstate == ""

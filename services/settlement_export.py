@@ -3,6 +3,8 @@ services/settlement_export.py — Excel / CSV download of the Settlement & Reduc
 
 Exports exactly the rows the tab shows: the year + filters, optionally narrowed to one
 clicked number (a "selection": month, reduction state, completion month, status).
+The KPI cards at the top use `once`: one row per case (a case settled in two months
+is merged into one row with both amounts), so the list matches the card's count.
 Text cells are neutralised like the main export, so a value typed into GHL or Clio can
 never run as a spreadsheet formula.
 """
@@ -23,6 +25,9 @@ from services.export_service import safe_text
 from services.settlement_reduction_service import EARLIER, month_label
 
 STATE_LABELS = {"dated": "Reduction complete", "undated": "Complete, date not recorded", "pending": "Reduction pending"}
+# Selection-only group: both kinds of complete (the "Reduction complete" card).
+RSTATE_GROUPS = {"complete": ("dated", "undated")}
+_RSTATE_TEXT = {**{k: v.lower() for k, v in STATE_LABELS.items()}, "complete": "reduction complete (with or without a date)"}
 
 
 @dataclass(frozen=True)
@@ -32,18 +37,19 @@ class Selection:
     rstate: str = ""
     complete_month: str = ""
     status: str = ""
+    once: bool = False          # one row per case (KPI cards)
 
     @classmethod
     def from_args(cls, args) -> "Selection":
         def get(key: str, limit: int = 200) -> str:
             return (args.get(f"sel.{key}") or "").strip()[:limit]
         rstate = get("rstate")
-        return cls(month=get("month", 7), rstate=rstate if rstate in STATE_LABELS else "",
-                   complete_month=get("complete_month", 7), status=get("status"))
+        return cls(month=get("month", 7), rstate=rstate if rstate in _RSTATE_TEXT else "",
+                   complete_month=get("complete_month", 7), status=get("status"), once=get("once") == "1")
 
     def matches(self, row: Mapping) -> bool:
         return ((not self.month or row["month"] == self.month)
-                and (not self.rstate or row["state"] == self.rstate)
+                and (not self.rstate or row["state"] in RSTATE_GROUPS.get(self.rstate, (self.rstate,)))
                 and (not self.complete_month or row["complete_month"] == self.complete_month)
                 and (not self.status or (row["status"] or "(Blank)") == self.status))
 
@@ -52,12 +58,35 @@ class Selection:
         if self.month:
             parts.append(f"settled in {_month_text(self.month)}")
         if self.rstate:
-            parts.append(STATE_LABELS[self.rstate].lower())
+            parts.append(_RSTATE_TEXT[self.rstate])
         if self.complete_month:
             parts.append(f"reductions completed in {_month_text(self.complete_month)}")
         if self.status:
             parts.append(f"status {self.status}")
-        return ", ".join(parts) or "all settled cases"
+        text = ", ".join(parts) or "all settled cases"
+        return text + (" (one row per case)" if self.once else "")
+
+    def apply(self, rows: Sequence[Mapping]) -> list[dict]:
+        picked = [r for r in rows if self.matches(r)]
+        return merge_per_case(picked) if self.once else [dict(r) for r in picked]
+
+
+def merge_per_case(rows: Sequence[Mapping]) -> list[dict]:
+    """One row per case: amounts and parts added up, dated by its first settlement.
+    Same rule as the year totals on the KPI cards."""
+    merged: dict[tuple, dict] = {}
+    for row in rows:
+        key = (row["firm"], row["id"])
+        if key not in merged:
+            merged[key] = {**row, "parts": dict(row.get("parts") or {})}
+            continue
+        m = merged[key]
+        if row["settled_on"] < m["settled_on"]:
+            m.update(month=row["month"], settled_on=row["settled_on"], complete_month=row["complete_month"])
+        m["amount"] = round(m["amount"] + row["amount"], 2)
+        for k, v in (row.get("parts") or {}).items():
+            m["parts"][k] = round(m["parts"].get(k, 0) + v, 2)
+    return list(merged.values())
 
 
 def _month_text(key: str) -> str:

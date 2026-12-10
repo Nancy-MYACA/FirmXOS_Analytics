@@ -92,7 +92,7 @@ def export(fmt: str):
     criteria = c.filter_parser.parse(request.args)
     report = _report(snapshot, criteria)
     selection = Selection.from_args(request.args)
-    rows = [r for r in report["cases"] if selection.matches(r)]
+    rows = selection.apply(report["cases"])
 
     filters = [f"Firm: {', '.join(sorted(criteria.multi['firm']))}"] if criteria.multi.get("firm") else []
     filters += [f"{c.settlement_reductions.filter_label(k)}: {', '.join(sorted(criteria.multi[k]))}"
@@ -105,7 +105,8 @@ def export(fmt: str):
         ("Exported", f"{datetime.now():%m/%d/%Y %I:%M %p}"),
         ("Data pulled", snapshot.loaded_at.strftime("%m/%d/%Y %I:%M %p")),
         ("Settled", "Settlement (Settlement/Tendered Date) + UM (UM Date), each in the month of its own date. "
-                    "A case settled in two months has one row per month."),
+                    + ("Each case is one row (both amounts added; Settled In = its first settlement month)."
+                       if selection.once else "A case settled in two months has one row per month.")),
         ("Reduction status", "; ".join(f"{v}" for v in STATE_LABELS.values())
          + ". Complete dates are recorded in GHL from " + (report.get("stamps_since") or "—") + "."),
     ]
