@@ -9,7 +9,10 @@ models/clio/repository.py — The read queries the dashboard needs from one Clio
     mapping uses                       GET /matters.json  (cursor-paged, 200 per page)
 
 If Clio rejects the full field list (HTTP 400 — some accounts don't expose every
-attribute), smaller field lists are tried, same as the DTL Clio sync script.
+attribute), each field is tried on its own (1 matter, limit=1) and the matters are
+read with every field the account accepts. This keeps e.g. Responsible Attorney
+for Legacy DTL, which the old fixed fallback lists dropped. The smallest fixed list
+is still the last resort.
 """
 
 from __future__ import annotations
@@ -27,6 +30,13 @@ MATTER_FIELD_SETS = (
     "responsible_attorney{name},originating_attorney{name}," + _CFV,
     "id,display_number,status,open_date,location,client{name},custom_field_values{id,value,field_name,field_type}",
 )
+# Tried one by one when the full list is refused (what MATTER_FIELD_SETS[0] asks for).
+PROBE_FIELDS = (
+    "display_number", "number", "status", "open_date", "pending_date", "close_date", "location",
+    "client{id,name}", "responsible_attorney{name}", "originating_attorney{name}", "responsible_staff{name}",
+    "matter_stage{name}", "practice_area{name}",
+)
+CFV_CHOICES = (_CFV, "custom_field_values{id,value,field_name,field_type}")
 PAGE_LIMIT = 200
 CUSTOM_FIELD_FIELDS = "id,name,field_type,parent_type,deleted,picklist_options{id,option,deleted_at}"
 CUSTOM_FIELD_FIELDS_BASIC = "id,name,field_type,parent_type,deleted"
@@ -98,16 +108,32 @@ class ClioAccountRepository:
         return names
 
     def matters(self) -> MatterFetchResult:
-        last_error = None
-        for number, fields in enumerate(MATTER_FIELD_SETS, start=1):
-            try:
-                return self._all_matters(fields, number)
-            except ClioApiError as exc:
-                if exc.status == 400 and number < len(MATTER_FIELD_SETS):
-                    last_error = exc
-                    continue
+        try:
+            return self._all_matters(MATTER_FIELD_SETS[0], 1)
+        except ClioApiError as exc:
+            if exc.status != 400:
                 raise
-        raise last_error  # pragma: no cover
+        try:
+            return self._all_matters(self.accepted_field_list(), 2)
+        except ClioApiError as exc:
+            if exc.status != 400:
+                raise
+        return self._all_matters(MATTER_FIELD_SETS[-1], len(MATTER_FIELD_SETS))
+
+    def accepted_field_list(self) -> str:
+        """Every matter field this account lets us read, tested one at a time."""
+        kept = [f for f in PROBE_FIELDS if self._accepts(f)]
+        cfv = next((c for c in CFV_CHOICES if self._accepts(c)), CFV_CHOICES[-1])
+        return ",".join(["id", *kept, cfv])
+
+    def _accepts(self, field: str) -> bool:
+        try:
+            self._client.get("/matters.json", {"fields": f"id,{field}", "limit": 1})
+            return True
+        except ClioApiError as exc:
+            if exc.status == 400:
+                return False
+            raise
 
     def _all_matters(self, fields: str, number: int) -> MatterFetchResult:
         body = self._client.get("/matters.json", {"fields": fields, "limit": PAGE_LIMIT, "order": "id(asc)"})

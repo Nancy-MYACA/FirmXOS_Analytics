@@ -4,7 +4,7 @@ services/case_source.py — Where cases come from.
 CaseSource is the abstraction CaseService depends on (dependency
 inversion). Production implementations:
   * GhlCaseSource   — a GHL sub-account: metadata + case contacts -> Cases
-  * ClioCaseSource  — a Clio account with no GHL (Legacy Zentory): matters -> Cases
+  * ClioCaseSource  — a Clio account with no GHL (Legacy Zentory, Legacy DTL): matters -> Cases
   * RoutingCaseSource — sends each firm to the right one by firm.source
 Tests use in-memory doubles with the same interface.
 """

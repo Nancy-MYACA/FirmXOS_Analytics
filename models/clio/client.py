@@ -4,7 +4,7 @@ models/clio/client.py — Read-only access to the Clio API (v4) for accounts wit
 Security rules this file enforces:
   * Read-only: the client has GET methods only. There is no way to send POST,
     PATCH or DELETE to Clio from this app.
-  * The token-broker link (CLIO_LEGACY_ZENTORY) is the real secret: anyone with
+  * The token-broker link (CLIO_LEGACY_ZENTORY / CLIO_LEGACY_DTL) is the real secret: anyone with
     it can get a Clio token. It is never logged, never put in an error message,
     and never sent to the browser. Errors from `requests` include the full URL,
     so they are caught and replaced with a plain message (`from None` also

@@ -26,3 +26,6 @@ FirmXOS_Client_List_*.xlsx
 # OS
 .DS_Store
 Thumbs.db
+
+# Clio matter exports (hold client names)
+exports/

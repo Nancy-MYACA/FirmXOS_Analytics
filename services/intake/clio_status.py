@@ -2,7 +2,7 @@
 services/intake/clio_status.py — Where the Pipeline & Stage tab gets Clio statuses from.
 
 The original script read them from Supabase; this dashboard reads GHL (and Clio
-only for Legacy Zentory), so the default provider returns nothing and the Clio
+only for the legacy Clio firms), so the default provider returns nothing and the Clio
 columns/filters stay hidden. To bring them back, write a provider that
 implements statuses() and pass it in services/container.py — nothing else changes.
 """

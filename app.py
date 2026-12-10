@@ -2,7 +2,7 @@
 app.py — Flask application factory and Vercel entry point.
 
 FirmXOS Case Dashboard: one organised, read-only view of every case across
-the GHL sub-accounts (DTL, Zentory, ZenXOS, CW) and Legacy Zentory (Clio),
+the GHL sub-accounts (DTL, Zentory, ZenXOS, CW) and Legacy Zentory + Legacy DTL (Clio),
 laid out like Mapping.xlsx, with filters, a KPI summary and a full client-list
 export — plus the New Leads and Pipeline & Stage reports (left menu), moved in
 from the standalone FirmXos_NewLeads app.

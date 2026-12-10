@@ -70,7 +70,8 @@ def build_container(config, source: CaseSource | None = None, firms: FirmRegistr
     firms = firms or FirmRegistry.from_file(Path(config["FIRMS_FILE"]))
     summary_spec = SummarySpec.from_file(Path(config["SUMMARY_FILE"]), catalog)
     for firm in firms.all:   # a typo in firms.json fails at startup, not silently
-        unknown = sorted(k for k in list(firm.clio_fields) + list(firm.field_overrides) if not catalog.has(k))
+        unknown = sorted(k for k in list(firm.clio_fields) + list(firm.field_overrides)
+                         + [p for spec in firm.clio_fields.values() for p in spec.sum] if not catalog.has(k))
         if unknown:
             raise CatalogError(f"firms.json: firm {firm.key!r} maps unknown columns {unknown}")
 
@@ -120,7 +121,7 @@ def build_container(config, source: CaseSource | None = None, firms: FirmRegistr
 
 
 def _intake_reports(config, firms: FirmRegistry, repository_for) -> tuple[NewLeadsService, PipelineStageService]:
-    """The New Leads and Pipeline & Stage tabs (GHL firms only — Legacy Zentory has no GHL)."""
+    """The New Leads and Pipeline & Stage tabs (GHL firms only — Legacy Zentory and Legacy DTL have no GHL)."""
     def ghl_firms() -> list[Firm]:
         return [f for f in firms.all if f.source == "ghl"]
 

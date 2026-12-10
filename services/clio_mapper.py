@@ -23,6 +23,7 @@ from models.case import Case
 from models.column import ColumnCatalog, ColumnDef
 from models.firm import ClioFieldSpec, Firm
 from services.firm_context import normalize_field_name
+from services.yes_no import to_yes_no
 from services.us_states import to_state_code
 from services.value_parsers import parser_for
 
@@ -52,11 +53,12 @@ class ClioContextBuilder:
         names = frozenset(normalize_field_name(f.get("name", "")) for f in custom_fields)
         field_types = {normalize_field_name(f.get("name", "")): str(f.get("field_type") or "").lower()
                        for f in custom_fields}
-        picklist_text = {   # deleted options too: old matters can still hold them
+        picklist_text = dict(firm.clio_retired_options)   # options Clio no longer lists (firms.json)
+        picklist_text.update({   # deleted options too: old matters can still hold them
             str(o["id"]): o["option"]
             for f in custom_fields for o in (f.get("picklist_options") or [])
             if o.get("id") is not None and o.get("option") not in (None, "")
-        }
+        })
         missing = []
         for column in self._catalog.columns:
             if column.source.kind == "firm":
@@ -64,6 +66,8 @@ class ClioContextBuilder:
             spec = firm.clio_fields.get(column.key)
             if spec is None:
                 missing.append(column.key)        # not in the sheet for this firm (incl. all pipelines)
+            elif spec.sum:
+                continue                          # computed from other columns
             elif not spec.standard and not any(normalize_field_name(n) in names for n in spec.custom):
                 missing.append(column.key)        # mapped, but that custom field doesn't exist in Clio
         return ClioContext(firm=firm, custom_field_names=names, missing_columns=tuple(missing),
@@ -179,12 +183,20 @@ class ClioCaseMapper:
             if column.source.kind == "firm":
                 case.values[column.key] = ctx.firm.label
                 continue
-            raw, issue = self._raw(view, ctx.firm.clio_fields.get(column.key), column)
+            spec = ctx.firm.clio_fields.get(column.key)
+            if spec is not None and spec.sum:
+                continue                          # filled in below, once its parts are parsed
+            raw, issue = self._raw(view, spec, column)
             parsed = self._parsers[column.key].parse(raw)
             case.values[column.key] = parsed.value
             issue = issue or parsed.issue
             if issue:
                 case.issues.add(f"{issue}:{column.key}")
+        for key, spec in ctx.firm.clio_fields.items():
+            if spec.sum:
+                parts = [case.values.get(k) for k in spec.sum]
+                numbers = [p for p in parts if isinstance(p, (int, float)) and not isinstance(p, bool)]
+                case.values[key] = round(sum(numbers), 2) if numbers else None
         return case
 
     @staticmethod
@@ -200,4 +212,7 @@ class ClioCaseMapper:
         if spec.normalize == "us_state" and raw not in (None, ""):
             code, recognised = to_state_code(str(raw))
             return code, (None if recognised else "invalid")
+        if spec.normalize == "yes_no" and raw not in (None, ""):
+            value, recognised = to_yes_no(raw)
+            return value, (None if recognised else "invalid")
         return raw, None

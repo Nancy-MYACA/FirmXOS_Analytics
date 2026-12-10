@@ -8,10 +8,14 @@
     "  Zentory = 'form submitted'). Override per environment with GHL_<env_prefix>_CASE_TAG.",
     "  field_overrides: per-firm GHL field names that differ from columns.json defaults (from Mapping.xlsx).",
     "Clio firms (source 'clio'): read the token-broker link from the variable named in credential_env.",
-    "  clio_fields: column key -> where it comes from in Clio (from Mapping.xlsx, 'Legacy Zentory' row):",
+    "  clio_fields: column key -> where it comes from in Clio (from Mapping.xlsx, that firm's row):",
     "    standard = built-in matter attribute (display_number, client.name, open_date, status, ...)",
     "    custom   = custom field name(s) to try, first one present wins (case/spaces ignored)",
-    "    normalize 'us_state' = turn free text like 'Houston, Texas' into 'TX'.",
+    "    normalize 'us_state' = turn free text like 'Houston, Texas' or 'Miami' into a state code;",
+    "             'yes_no' = Hospital/EMS notes -> Yes (a name or yes) / No (no, none, n/a).",
+    "    sum      = add up other columns (Total = Settlement + UM; Clio has no total field).",
+    "  clio_retired_options: dropdown option id -> text for options Clio no longer lists but old matters still",
+    "    hold (taken from the Clio UI export). Clio's own option list always wins.",
     "  Columns not listed here (incl. all Pipelines) show as blank for that firm."
   ],
   "firms": [
@@ -179,7 +183,183 @@
           "custom": [
             "Reduction Specialist"
           ]
+        },
+        "total_settlement_amount": {
+          "sum": [
+            "settlement_amount",
+            "um_settlement_amount"
+          ]
         }
+      }
+    },
+    {
+      "key": "legacy_dtl",
+      "label": "Legacy DTL",
+      "source": "clio",
+      "credential_env": "CLIO_LEGACY_DTL",
+      "clio_fields": {
+        "client_name": {
+          "standard": "client.name"
+        },
+        "matter_number": {
+          "standard": "display_number"
+        },
+        "state": {
+          "custom": [
+            "Client Location"
+          ],
+          "standard": "location",
+          "normalize": "us_state"
+        },
+        "case_received_date": {
+          "standard": "open_date"
+        },
+        "accident_date": {
+          "custom": [
+            "Date of Loss"
+          ]
+        },
+        "status": {
+          "standard": "status"
+        },
+        "client_status": {
+          "custom": [
+            "Client Status"
+          ]
+        },
+        "referral_source": {
+          "custom": [
+            "Referred by"
+          ]
+        },
+        "intake": {
+          "custom": [
+            "Intake"
+          ]
+        },
+        "case_manager": {
+          "custom": [
+            "Case Manager"
+          ]
+        },
+        "attorney": {
+          "standard": "responsible_attorney.name"
+        },
+        "bi_claim": {
+          "custom": [
+            "BI- Def Claim #"
+          ]
+        },
+        "bi_limit": {
+          "custom": [
+            "BI- Def Limits"
+          ]
+        },
+        "liability": {
+          "custom": [
+            "Liability"
+          ]
+        },
+        "um_limit": {
+          "custom": [
+            "Med Pay/UM/WL/Rental"
+          ]
+        },
+        "hospital": {
+          "custom": [
+            "Hospital/DOS"
+          ],
+          "normalize": "yes_no"
+        },
+        "ems": {
+          "custom": [
+            "EMS"
+          ],
+          "normalize": "yes_no"
+        },
+        "total_visits": {
+          "custom": [
+            "Total Visits"
+          ]
+        },
+        "treatment_notes": {
+          "custom": [
+            "NEW Treatment Status"
+          ]
+        },
+        "settlement_amount": {
+          "custom": [
+            "BI Settlement Amount"
+          ]
+        },
+        "settlement_date": {
+          "custom": [
+            "BI Settlement Date"
+          ]
+        },
+        "um_settlement_amount": {
+          "custom": [
+            "UM Settlement Amount"
+          ]
+        },
+        "um_settlement_date": {
+          "custom": [
+            "UM Settlement Date"
+          ]
+        },
+        "total_settlement_amount": {
+          "sum": [
+            "settlement_amount",
+            "um_settlement_amount"
+          ]
+        },
+        "reduction_specialist": {
+          "custom": [
+            "Reductions"
+          ]
+        }
+      },
+      "clio_retired_options": {
+        "_note": "Intake / Reductions / Client Status / Case Manager options Clio's API no longer lists (2026-12-10 Clio export)",
+        "6936726": "Negotiation - Offer",
+        "7221231": "Monique",
+        "7221246": "Dana",
+        "7221291": "Karla",
+        "7959725": "Bianca",
+        "7959740": "Arais",
+        "8100199": "Diego",
+        "8100214": "Maria Antonia",
+        "8100229": "Paulina",
+        "8100244": "Eddison",
+        "8100259": "Melissa",
+        "8105434": "Elizabeth",
+        "8111314": "Katleeya",
+        "8572730": "Yamile",
+        "8822944": "Joel",
+        "8822959": "Carola",
+        "8822974": "Chanel",
+        "8881234": "Jessica R",
+        "8887204": "Olyvia",
+        "8985739": "Isaias",
+        "8991799": "Mary P.",
+        "9033424": "David",
+        "9150454": "Marcela",
+        "9150469": "Jannelle",
+        "9308509": "Mildrey",
+        "9677674": "Blas",
+        "9898370": "Jeremy",
+        "10743875": "Jessica R.",
+        "10826014": "Cristian",
+        "10826029": "Ethan",
+        "10861489": "Yenni A.",
+        "11039860": "Amarii",
+        "11039890": "Samantha Cartaya",
+        "11143435": "Alex",
+        "11224377": "Sharlyn",
+        "11284602": "Natalia",
+        "11284617": "Ismary",
+        "11482407": "Maria",
+        "11868625": "N/A"
       }
     }
   ]

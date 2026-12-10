@@ -1,5 +1,6 @@
 """
-tools/check_clio.py — Read-only check of a Clio firm's mapping (e.g. Legacy Zentory).
+tools/check_clio.py — Read-only check of a Clio firm's mapping (Legacy Zentory, or
+`python -m tools.check_clio legacy_dtl` / "Check Legacy DTL Clio.bat" for Legacy DTL).
 
 Run:  venv\\Scripts\\python -m tools.check_clio            (or double-click "Check Legacy Clio.bat")
 
@@ -92,6 +93,8 @@ def main(firm_key: str = "legacy_zentory") -> int:
             continue
         found = next((existing[normalize_field_name(n)] for n in spec.custom if normalize_field_name(n) in existing), None)
         origin = f'custom "{found}"' if found else ""
+        if spec.sum:
+            origin = "sum of " + " + ".join(spec.sum)
         if spec.standard:
             origin = (origin + " / " if origin else "") + f"standard {spec.standard}"
         if not found and spec.custom and not spec.standard:

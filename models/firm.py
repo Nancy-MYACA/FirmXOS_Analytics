@@ -3,7 +3,7 @@ models/firm.py — The firms (data sources) the dashboard reads from.
 
 Each firm lives in one system:
   * "ghl"  — a GHL sub-account. Secrets: GHL_<PREFIX>_API_KEY / GHL_<PREFIX>_LOCATION_ID.
-  * "clio" — a Clio account with no GHL sub-account (Legacy Zentory). Secret: the
+  * "clio" — a Clio account with no GHL sub-account (Legacy Zentory, Legacy DTL). Secret: the
              environment variable named in `credential_env`, holding the token-broker
              link that hands out a short-lived Clio access token.
 
@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Mapping, Optional
 
 SOURCES = frozenset({"ghl", "clio"})
+NORMALIZERS = frozenset({None, "us_state", "yes_no"})
 
 
 @dataclass(frozen=True)
@@ -30,20 +31,28 @@ class ClioFieldSpec:
     standard:  a built-in matter attribute path, e.g. "display_number", "client.name",
                "responsible_attorney.name", "open_date", "status", "location".
     custom:    custom field names to try (first one present wins); matching ignores case/spaces.
-    normalize: optional clean-up, e.g. "us_state" turns "Houston, Texas" into "TX".
+    normalize: optional clean-up — "us_state" turns "Houston, Texas" into "TX";
+               "yes_no" turns a typed Hospital/EMS note into Yes / No.
+    sum:       other column keys to add up instead (e.g. Total = Settlement + UM, for
+               firms whose Clio has no total field).
     """
 
     standard: Optional[str] = None
     custom: tuple[str, ...] = ()
     normalize: Optional[str] = None
+    sum: tuple[str, ...] = ()
 
     @classmethod
     def from_dict(cls, raw: dict) -> "ClioFieldSpec":
         custom = raw.get("custom") or ()
+        normalize = raw.get("normalize")
+        if normalize not in NORMALIZERS:
+            raise ValueError(f"firms.json: unknown normalize {normalize!r}")
         return cls(
             standard=raw.get("standard"),
             custom=tuple([custom] if isinstance(custom, str) else custom),
-            normalize=raw.get("normalize"),
+            normalize=normalize,
+            sum=tuple(raw.get("sum") or ()),
         )
 
 
@@ -60,6 +69,9 @@ class Firm:
     credential_env: str = ""
     clio_token_url: str = field(default="", repr=False)
     clio_fields: Mapping[str, ClioFieldSpec] = field(default_factory=dict)
+    # Dropdown option id -> text for options Clio no longer lists (retired/deleted options that
+    # old matters still hold). Clio's own list always wins; this only fills the gaps.
+    clio_retired_options: Mapping[str, str] = field(default_factory=dict)
 
     @property
     def is_configured(self) -> bool:
@@ -108,6 +120,8 @@ class FirmRegistry:
                 credential_env=credential_env,
                 clio_token_url=(environ.get(credential_env) or "").strip().strip('"').strip("'"),
                 clio_fields={k: ClioFieldSpec.from_dict(v) for k, v in (raw.get("clio_fields") or {}).items()},
+                clio_retired_options={str(k): str(v) for k, v in (raw.get("clio_retired_options") or {}).items()
+                                      if not str(k).startswith("_")},
             )
         return Firm(
             key=raw["key"],

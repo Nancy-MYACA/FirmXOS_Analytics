@@ -36,7 +36,7 @@ One organised, **read-only** view of every case across the GHL sub-accounts
 
 Two more reports sit in the left menu. They were moved in from the standalone
 **FirmXos_NewLeads** app (Dec 2026) with their rules unchanged, and cover the four
-GHL firms (Legacy Zentory has no GHL sub-account):
+GHL firms (Legacy Zentory and Legacy DTL have no GHL sub-account):
 
 * **New Leads**: leads per firm by month and by day, by Referral Source and by
   Accident State, with this year's, this month's, yesterday's and daily-average
@@ -87,8 +87,38 @@ To check the mapping against the real Clio, double-click **`Check Legacy Clio.ba
 writes `clio_check_result.txt`, which lists the fields found, how often each is filled, and
 the top values. It contains no client names, no matter numbers and no keys.
 
+## Legacy DTL (Clio) — added 2026-12-10
+
+A sixth firm, **Legacy DTL**, read from its own Clio with the `CLIO_LEGACY_DTL` token-broker
+link (same safety rules as below). Its columns follow the "Legacy DTL" row of `Mapping.xlsx`:
+
+| Dashboard column | Legacy DTL Clio field |
+|---|---|
+| Client Name / Matter # / Case Received / Status / Attorney | Client, Number (display), Open Date, Status, Responsible Attorney |
+| State | matter **Location** (there is no "Client Location" field), turned into a state |
+| Accident Date | **Date of Loss** (there is no "Accident Date" field) |
+| Client / File Status | **Client Status** (there is no "File Status" field) |
+| Referral Source / Intake / Case Manager | Referred by / Intake / Case Manager |
+| BI Claim / BI Limit / Liability / UM Limit | BI- Def Claim # / BI- Def Limits / Liability / Med Pay/UM/WL/Rental |
+| Hospital / EMS | Hospital/DOS / EMS, as **Yes / No** (a name or yes → Yes; no, none, n/a → No; "Pending" and "Unk" stay as Pending / Unknown) |
+| Total Visits / Treatment Notes | Total Visits / NEW Treatment Status |
+| Settlement / Date, UM / Date | BI Settlement Amount / Date, UM Settlement Amount / Date |
+| Total Amount | Settlement + UM (Clio has no total field — same now for Legacy Zentory) |
+| Reduction Specialist | Reductions |
+
+* State: Legacy DTL's Location is mostly typed as a city or region ("Miami", "S FLA: Miami-Dade…",
+  "Dekalb County"), so `services/us_states.py` also knows common cities/counties. Street
+  addresses with no city ("NE 2 Ave & NE 40 St") can't be placed and show in Data Quality.
+* Retired dropdown options: Clio's API doesn't return some old Intake / Reductions / Client
+  Status options that matters still hold. Their text (from the Clio export) is in
+  `clio_retired_options` in `firms.json`; Clio's own list always wins.
+* Clio field list: if Clio refuses the full list, each field is tried on its own and every one
+  the account allows is kept (`models/clio/repository.py`).
+* Check it against the real Clio with **`Check Legacy DTL Clio.bat`**; export every matter and
+  field to Excel with **`Export Legacy DTL Clio.bat`** (saved in `exports/`, kept out of git).
+
 **How the Clio credential stays safe**
-* `CLIO_LEGACY_ZENTORY` (the token-broker link) only lives in `.env` / Vercel settings, and
+* `CLIO_LEGACY_ZENTORY` / `CLIO_LEGACY_DTL` (the token-broker links) only lives in `.env` / Vercel settings, and
   `.gitignore` keeps `.env` out of GitHub.
 * The link and the Clio token stay on the server. They're never sent to the browser,
   logged, or put in an error message (the code removes them from errors), and the token is
@@ -141,7 +171,7 @@ store secret values (like a lockbox), and the app reads them instead of `.env`.
 2. In Vercel, choose **New Project**, then import the repo. Vercel finds the Flask `app` in `app.py`
    automatically, so no extra setup file is needed.
 3. Under **Settings → Environment Variables**, add the same names as `.env.example`:
-   `SECRET_KEY` (a new random value), the eight `GHL_*` keys and locations, `CLIO_LEGACY_ZENTORY`,
+   `SECRET_KEY` (a new random value), the eight `GHL_*` keys and locations, `CLIO_LEGACY_ZENTORY`, `CLIO_LEGACY_DTL`,
    `DATABASE_URL` (use the Supabase *Transaction Pooler* URL, port 6543),
    `SSO_SHARED_SECRET`, `FIRMXOS_PORTAL_URL`. **Do not** set `FLASK_ENV` or `LOCAL_DEV_NO_AUTH`.
 4. Connect it to the FirmXOS Portal. It sits behind the **FirmXOS Analytics** card
