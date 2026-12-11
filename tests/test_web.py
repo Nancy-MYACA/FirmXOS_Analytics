@@ -51,7 +51,10 @@ def test_csv_export_has_every_column_and_neutralises_formulas(client, catalog):
     assert resp.status_code == 200 and "attachment" in resp.headers["Content-Disposition"]
     rows = list(csv.reader(io.StringIO(resp.data.decode("utf-8-sig"))))
     header, body = rows[0], rows[1:]
-    assert len(header) == len(catalog.columns) + 3
+    assert len(header) == len(catalog.columns) + 4
+    assert header[2:5] == ["Matter #", "GHL Contact ID", "Clio Matter ID"] and header[-2:] == ["Source", "Record Link"]
+    by_matter = {r[2]: r for r in body}
+    assert by_matter["101"][3] and by_matter["101"][4] == ""          # GHL: contact id, no matter id
     assert "BI Claim (Limits / Liability)" in header and "BI Claim (Pipelines)" in header
     assert len(body) == 3
     notes = header.index("Treatment Notes")
@@ -63,7 +66,9 @@ def test_xlsx_export(client, catalog):
     ws = load_workbook(io.BytesIO(resp.data)).active
     assert ws["A1"].value == "General" and ws["A2"].value == "Firm"
     assert ws.max_row == 2 + 4
-    assert ws.max_column == len(catalog.columns) + 3
+    assert ws.max_column == len(catalog.columns) + 4
+    assert [ws.cell(2, i).value for i in (3, 4, 5)] == ["Matter #", "GHL Contact ID", "Clio Matter ID"]
+    assert all(ws.cell(r, 4).value and ws.cell(r, 5).value is None for r in range(3, ws.max_row + 1))
 
 
 def test_unknown_export_format(client):

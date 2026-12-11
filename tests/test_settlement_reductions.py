@@ -207,16 +207,18 @@ def test_export_xlsx_and_csv(client):
     wb = load_workbook(io.BytesIO(resp.data))
     ws = wb["Cases"]
     rows = list(ws.iter_rows(values_only=True))
-    assert rows[0][:3] == ("Firm", "Client", "Matter #")
+    assert rows[0][:5] == ("Firm", "Client", "Matter #", "GHL Contact ID", "Clio Matter ID")
     body = rows[1:-1]   # last row is the total
-    assert len(body) == 3 and {r[3] for r in body} == {"Nov 2026"} and {r[8] for r in body} == {"Reduction pending"}
-    assert rows[-1][7] == 33000.0
+    assert {r[3] for r in body} == {"c1", "c2", "c4"} and {r[4] for r in body} == {None}
+    assert len(body) == 3 and {r[5] for r in body} == {"Nov 2026"} and {r[10] for r in body} == {"Reduction pending"}
+    assert rows[-1][9] == 33000.0 and rows[0][9] == "Settled Amount"
     about = dict((r[0], r[1]) for r in wb["About this export"].iter_rows(values_only=True) if r[0])
     assert about["Showing"] == "settled in Nov 2026, reduction pending"
 
     csv_resp = client.get("/export/settlement-reductions/csv?year=2026&f.state=FL")
     text = csv_resp.data.decode("utf-8-sig")
-    assert text.splitlines()[0].startswith("Firm,Client,Matter #") and len(text.strip().splitlines()) == 2
+    assert text.splitlines()[0].startswith("Firm,Client,Matter #,GHL Contact ID,Clio Matter ID")
+    assert len(text.strip().splitlines()) == 2
     assert client.get("/export/settlement-reductions/pdf").status_code == 404
 
 

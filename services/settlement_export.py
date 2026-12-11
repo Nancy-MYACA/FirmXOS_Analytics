@@ -21,7 +21,7 @@ from openpyxl import Workbook
 from openpyxl.cell import WriteOnlyCell
 from openpyxl.styles import Alignment, Font, PatternFill
 
-from services.export_service import safe_text
+from services.export_service import ID_HEADERS, record_ids, safe_text
 from services.settlement_reduction_service import EARLIER, month_label
 
 STATE_LABELS = {"dated": "Reduction complete", "undated": "Complete, date not recorded", "pending": "Reduction pending"}
@@ -98,12 +98,12 @@ def _month_text(key: str) -> str:
         return key
 
 
-HEADERS = ["Firm", "Client", "Matter #", "Settled In", "Settled On", "Settlement", "UM", "Settled Amount",
+HEADERS = ["Firm", "Client", "Matter #", *ID_HEADERS, "Settled In", "Settled On", "Settlement", "UM", "Settled Amount",
            "Reduction Status", "Reduction Complete Date", "Completed In", "Days to Complete",
            "Client / File Status", "Case Manager", "Accident State", "Reduction Specialist", "Record Link"]
-_KINDS = ["text", "text", "text", "text", "date", "money", "money", "money",
+_KINDS = ["text", "text", "text", "id", "id", "text", "date", "money", "money", "money",
           "text", "date", "text", "number", "text", "text", "text", "text", "text"]
-_WIDTHS = [10, 26, 12, 11, 12, 13, 12, 14, 26, 14, 12, 10, 40, 22, 9, 22, 50]
+_WIDTHS = [10, 26, 12, 24, 14, 11, 12, 13, 12, 14, 26, 14, 12, 10, 40, 22, 9, 22, 50]
 
 
 def _iso(value: Optional[str]) -> Optional[date]:
@@ -115,7 +115,8 @@ def row_values(row: Mapping) -> list:
     days = (completed_on - settled_on).days if settled_on and completed_on and completed_on >= settled_on else None
     parts = row.get("parts") or {}
     return [
-        row["firm"], row["name"], row["matter"], _month_text(row["month"]), settled_on,
+        row["firm"], row["name"], row["matter"], *record_ids(row.get("source", "ghl"), row.get("id")),
+        _month_text(row["month"]), settled_on,
         parts.get("Settlement") or None, parts.get("UM") or None, row["amount"],
         STATE_LABELS.get(row["state"], row["state"]), completed_on,
         _month_text(row["complete_month"]) if row["complete_month"] else "", days,
@@ -147,7 +148,7 @@ class SettlementExporter:
     def _xlsx(rows: Sequence[Mapping], info: Sequence[tuple[str, str]]) -> bytes:
         header_fill, title_fill = PatternFill("solid", fgColor="1F1F1F"), PatternFill("solid", fgColor="DB0808")
         white_bold = Font(bold=True, color="FFFFFF")
-        formats = {"date": "mm/dd/yyyy", "money": '"$"#,##0.00', "number": "#,##0"}
+        formats = {"date": "mm/dd/yyyy", "money": '"$"#,##0.00', "number": "#,##0", "id": "0"}
         wb = Workbook(write_only=True)
 
         ws = wb.create_sheet("Cases")
@@ -165,7 +166,7 @@ class SettlementExporter:
             out = []
             for kind, value in zip(_KINDS, row_values(row)):
                 cell = WriteOnlyCell(ws, value=value)
-                if kind in formats and value is not None:
+                if kind in formats and value is not None and not isinstance(value, str):
                     cell.number_format = formats[kind]
                 elif isinstance(value, str):
                     cell.data_type = "s"   # never a formula
@@ -175,7 +176,7 @@ class SettlementExporter:
         total.font = Font(bold=True)
         amount = WriteOnlyCell(ws, value=round(sum(r["amount"] for r in rows), 2))
         amount.number_format, amount.font = formats["money"], Font(bold=True)
-        ws.append([total] + [None] * 6 + [amount])
+        ws.append([total] + [None] * (HEADERS.index("Settled Amount") - 1) + [amount])
         ws.auto_filter.ref = f"A1:{chr(64 + len(HEADERS))}{len(rows) + 1}"
 
         about = wb.create_sheet("About this export")

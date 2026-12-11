@@ -172,3 +172,20 @@ def test_repository_non_400_errors_are_not_swallowed():
 
     with pytest.raises(ClioApiError):
         ClioAccountRepository(Client()).matters()
+
+
+def test_exports_give_ghl_contact_id_or_clio_matter_id():
+    from services.export_service import record_ids
+    assert record_ids("ghl", "aBc123XyZ") == ("aBc123XyZ", None)
+    assert record_ids("clio", "1151496034") == (None, 1151496034)     # a number, like Clio's own export
+    assert record_ids("clio", "") == (None, None)
+
+
+def test_settlement_export_row_for_a_clio_matter():
+    from services.settlement_export import HEADERS, row_values
+    row = {"id": "1151496034", "source": "clio", "firm": "Legacy DTL", "name": "Ana", "matter": "00009-Mendez",
+           "month": "2026-03", "settled_on": "2026-03-02", "amount": 100.0, "parts": {"Settlement": 100.0},
+           "state": "pending", "completed_on": None, "complete_month": None, "status": "", "case_manager": "",
+           "accident_state": "FL", "specialist": "", "url": "https://app.clio.com/nc/#/matters/1151496034"}
+    values = dict(zip(HEADERS, row_values(row)))
+    assert values["GHL Contact ID"] is None and values["Clio Matter ID"] == 1151496034

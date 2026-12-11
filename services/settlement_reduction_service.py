@@ -341,6 +341,7 @@ class SettlementReductionService:
         matter = self._catalog.get("matter_number")
         return {
             "id": case.id,
+            "source": case.source,
             "firm": case.firm_label,
             "name": str(case.get("client_name") or ""),
             "matter": format_value(matter, case.get("matter_number")) if matter else "",

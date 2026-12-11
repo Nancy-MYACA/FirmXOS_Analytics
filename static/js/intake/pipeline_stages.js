@@ -327,6 +327,12 @@
 
   function exportCsv() {
     var cols = currentCols().filter(function (c) { return c.l !== 'Links'; });
+    // Export-only: the GHL Contact ID right after Matter # (every case on this tab is a GHL contact).
+    var idCol = { l: 'GHL Contact ID', f: view === 'case'
+      ? function (i) { return C[i][9]; }
+      : function (k) { return C[O[k][0]][9]; } };
+    var at = cols.findIndex(function (c) { return c.l === 'Matter #'; });
+    cols.splice(at < 0 ? cols.length : at + 1, 0, idCol);
     var list = view === 'case' ? FC : FO;
     var q = function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; };
     var lines = [cols.map(function (c) { return q(c.l); }).join(',')];
